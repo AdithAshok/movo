@@ -81,6 +81,33 @@ class EnquiryTest extends TestCase
         $this->assertSame($existing->id, $booking->party_id);
         $this->assertSame(1, $this->inOrganization(fn () => Party::count()));
         $this->get('/bookings/create')->assertDontSee('Old Customer');
+
+        // The reviewer still sees the name the sender typed, next to whose number it was.
+        $this->assertStringContainsString('Sent with customer name “Someone else”; this number already belonged to Old Customer.', $booking->notes);
+    }
+
+    public function test_a_number_that_belongs_to_a_supplier_makes_them_a_customer_too_and_the_typed_name_is_kept(): void
+    {
+        $supplier = $this->inOrganization(fn () => Party::factory()->create(['name' => 'Sree Travels', 'phone' => '+919847022222',
+            'is_customer' => false, 'is_supplier' => true]));
+        $this->actingAs($this->member('Driver'));
+
+        $this->post('/bookings', $this->enquiry(['new_customer_name' => 'Anil Kumar', 'new_customer_phone' => '98470 22222', 'notes' => 'Two big bags.']));
+
+        $booking = $this->inOrganization(fn () => Booking::sole());
+        $this->assertSame($supplier->id, $booking->party_id);
+        $this->assertTrue($supplier->refresh()->is_customer);
+        $this->assertSame("Sent with customer name “Anil Kumar”; this number already belonged to Sree Travels.\nTwo big bags.", $booking->notes);
+    }
+
+    public function test_the_same_name_with_different_spacing_or_case_adds_no_note(): void
+    {
+        $this->inOrganization(fn () => Party::factory()->create(['name' => 'Ravi Menon', 'phone' => '+919847011111']));
+        $this->actingAs($this->member('Driver'));
+
+        $this->post('/bookings', $this->enquiry(['new_customer_name' => '  ravi menon ']));
+
+        $this->assertNull($this->inOrganization(fn () => Booking::sole())->notes);
     }
 
     public function test_a_reviewer_approves_or_rejects_and_others_cannot(): void

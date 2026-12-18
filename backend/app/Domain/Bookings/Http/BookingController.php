@@ -74,8 +74,15 @@ class BookingController
                 'kind' => 'individual', 'name' => $data['new_customer_name'], 'phone' => $data['new_customer_phone'], 'is_customer' => true,
             ])->id;
 
+            // The number decides the customer; if the sender typed another name, the reviewer still sees it.
+            $notes = $data['notes'] ?? null;
+            if ($existing && mb_strtolower(trim($existing->name)) !== mb_strtolower(trim($data['new_customer_name']))) {
+                $notes = rtrim('Sent with customer name “'.trim($data['new_customer_name'])."”; this number already belonged to {$existing->name}.\n".$notes);
+            }
+
             $booking = Booking::create([
                 ...$this->bookingFields($data),
+                'notes' => $notes,
                 'party_id' => $customerId,
                 'number' => Numbers::next('BK', $data['pickup_at']),
                 'status' => $reviewer ? BookingStatus::Enquiry : BookingStatus::Pending,

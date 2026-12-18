@@ -61,7 +61,7 @@
                                         @if ($clash)<span class="visually-hidden">Clash: more trips than vehicles.</span>@endif
                                         @foreach ($trips as $trip)
                                             <a href="{{ route('bookings.show', $trip) }}" class="d-block text-decoration-none mb-1">
-                                                <x-status :tone="$trip->status->tone()" class="text-wrap"
+                                                <x-status :tone="$trip->status->tone()" :icon="$trip->status->icon()" class="text-wrap"
                                                     title="{{ $trip->number }} · {{ $trip->status->label() }}{{ $trip->schedule_change ? ' · '.ucfirst($trip->schedule_change) : '' }} · {{ $trip->customer->name }}">{{ \Illuminate\Support\Str::afterLast($trip->number, '/') }} {{ \Illuminate\Support\Str::before($trip->customer->name, ' ') }}</x-status>
                                             </a>
                                         @endforeach
