@@ -73,4 +73,6 @@
             @endforeach
         </div>
     @endif
+
+    <x-button variant="secondary" icon="circle-plus" :href="route('bookings.create')" class="w-100 mt-4">A customer asked for a trip? Add an enquiry</x-button>
 </x-layouts::app>

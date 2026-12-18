@@ -162,11 +162,21 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('drivers/{driver}', [DriverController::class, 'show'])->name('drivers.show');
     });
 
+    // Anyone in the business, drivers included, can send a trip enquiry; it waits for someone with bookings.review.
+    // Registered before bookings/{booking} so "create" is not taken for a booking id.
+    Route::get('bookings/create', [BookingController::class, 'create'])->name('bookings.create');
+    Route::post('bookings', [BookingController::class, 'store'])->middleware('throttle:30,1')->name('bookings.store');
+
     Route::middleware('can:bookings.view')->group(function () {
         Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::middleware('can:bookings.review')->group(function () {
+            Route::post('bookings/{booking}/approve', [BookingController::class, 'approve'])->name('bookings.approve');
+            Route::post('bookings/{booking}/reject', [BookingController::class, 'reject'])->name('bookings.reject');
+        });
         Route::middleware('can:bookings.manage')->group(function () {
-            Route::get('bookings/create', [BookingController::class, 'create'])->name('bookings.create');
-            Route::post('bookings', [BookingController::class, 'store'])->name('bookings.store');
+            Route::post('bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->name('bookings.reschedule');
+            Route::post('bookings/{booking}/follow-ups', [BookingController::class, 'storeFollowUp'])->name('bookings.follow-ups.store');
+            Route::post('bookings/{booking}/follow-ups/{followUp}/done', [BookingController::class, 'followUpDone'])->scopeBindings()->name('bookings.follow-ups.done');
             Route::get('bookings/{booking}/edit', [BookingController::class, 'edit'])->name('bookings.edit');
             Route::put('bookings/{booking}', [BookingController::class, 'update'])->name('bookings.update');
             Route::post('bookings/{booking}/quotations/{quotation}/confirm', [BookingController::class, 'confirm'])->scopeBindings()->name('bookings.confirm');

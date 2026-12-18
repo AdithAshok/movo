@@ -4,11 +4,13 @@ namespace App\Domain\Bookings\Models;
 
 use App\Domain\Audit\Audited;
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Identity\Models\User;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Parties\Models\Party;
 use App\Domain\Tenancy\BelongsToOrganization;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,9 @@ use Illuminate\Support\Carbon;
  * @property BookingStatus $status
  * @property Carbon $pickup_at
  * @property Carbon $return_at
+ * @property string|null $schedule_change postponed | preponed | rescheduled
+ * @property Carbon|null $previous_pickup_at
+ * @property Carbon|null $reviewed_at
  */
 #[UseFactory(BookingFactory::class)]
 class Booking extends Model
@@ -34,7 +39,20 @@ class Booking extends Model
     /** @return array<string, string|class-string> */
     protected function casts(): array
     {
-        return ['status' => BookingStatus::class, 'pickup_at' => 'datetime', 'return_at' => 'datetime'];
+        return ['status' => BookingStatus::class, 'pickup_at' => 'datetime', 'return_at' => 'datetime',
+            'previous_pickup_at' => 'datetime', 'reviewed_at' => 'datetime'];
+    }
+
+    /**
+     * Other trips still on (enquiries included) whose dates overlap this one's.
+     *
+     * @return Collection<int, self>
+     */
+    public function overlapping(): Collection
+    {
+        return self::with('customer')->whereKeyNot($this->id)->whereIn('status', BookingStatus::liveValues())
+            ->where('pickup_at', '<', $this->return_at)->where('return_at', '>', $this->pickup_at)
+            ->orderBy('pickup_at')->get();
     }
 
     public function auditName(): string
@@ -78,6 +96,24 @@ class Booking extends Model
     public function duties(): HasMany
     {
         return $this->hasMany(Duty::class)->orderBy('planned_start_at');
+    }
+
+    /** @return HasMany<BookingFollowUp, $this> */
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(BookingFollowUp::class)->orderByRaw('done_at IS NOT NULL')->orderBy('due_at');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     /** @return BelongsTo<Quotation, $this> */

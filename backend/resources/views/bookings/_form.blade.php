@@ -2,21 +2,24 @@
 @php
     $timezone = app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->timezone;
     $local = fn ($value) => $value ? $value->copy()->timezone($timezone)->format('Y-m-d\TH:i') : '';
+    $canPick ??= true;   // edit is for people who manage bookings; create says who may see the customer list
 @endphp
 
 <x-error-summary class="mb-4" />
 
 <x-card title="Customer" class="mb-4">
-    <x-input name="party_id" label="Customer" type="select" :required="$booking->exists">
-        <option value="">{{ $booking->exists ? 'Choose…' : 'Choose an existing customer…' }}</option>
-        @foreach ($customers as $customer)
-            <option value="{{ $customer->id }}" @selected((string) old('party_id', $booking->party_id) === (string) $customer->id)>
-                {{ $customer->name }}{{ $customer->phone ? ' · '.\App\Domain\Identity\Phone::display($customer->phone) : '' }}
-            </option>
-        @endforeach
-    </x-input>
+    @if ($canPick)
+        <x-input name="party_id" label="Customer" type="select" :required="$booking->exists">
+            <option value="">{{ $booking->exists ? 'Choose…' : 'Choose an existing customer…' }}</option>
+            @foreach ($customers as $customer)
+                <option value="{{ $customer->id }}" @selected((string) old('party_id', $booking->party_id) === (string) $customer->id)>
+                    {{ $customer->name }}{{ $customer->phone ? ' · '.\App\Domain\Identity\Phone::display($customer->phone) : '' }}
+                </option>
+            @endforeach
+        </x-input>
+    @endif
     @unless ($booking->exists)
-        <p class="small text-body-secondary mb-2">…or a new customer:</p>
+        @if ($canPick)<p class="small text-body-secondary mb-2">…or a new customer:</p>@endif
         <div class="row">
             <div class="col-md-6"><x-input name="new_customer_name" label="Name" /></div>
             <div class="col-md-6"><x-input name="new_customer_phone" label="Mobile number" type="tel" inputmode="tel" /></div>

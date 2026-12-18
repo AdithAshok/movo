@@ -126,6 +126,11 @@ class DutyController
             'unassigned' => Booking::with('customer')->where('status', BookingStatus::Confirmed)
                 ->where('pickup_at', '<', $to->utc())->where('return_at', '>', $from->utc())
                 ->whereDoesntHave('duties', fn ($q) => $q->where('status', '!=', 'cancelled'))->orderBy('pickup_at')->get(),
+            // Every trip still on, enquiries included, so a new enquiry can be checked against what is already promised.
+            'bookings' => $request->user()->can('bookings.view')
+                ? Booking::with('customer')->whereIn('status', BookingStatus::liveValues())
+                    ->where('pickup_at', '<', $to->utc())->where('return_at', '>', $from->utc())->orderBy('pickup_at')->get()
+                : collect(),
             'timezone' => $timezone,
         ]);
     }

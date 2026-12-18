@@ -168,7 +168,8 @@ class BookingTest extends TestCase
 
         $this->actingAs($this->addMember($this->organization, User::factory()->create(), 'Fleet Manager'));
         $this->get("/bookings/{$booking->id}")->assertOk()->assertDontSee('Prepare a quote');
-        $this->get('/bookings/create')->assertForbidden();
+        $this->get('/bookings/create')->assertOk();   // anyone may send an enquiry (EnquiryTest), but not edit one
+        $this->get("/bookings/{$booking->id}/edit")->assertForbidden();
         app(CurrentOrganization::class)->set($this->organization);
         Livewire::test(QuoteBuilder::class, ['booking' => $booking])->assertForbidden();
 

@@ -3,6 +3,10 @@
     // Duties that touch a given local day.
     $onDay = fn ($duties, $day) => $duties->filter(fn ($d) => $d->planned_start_at->copy()->timezone($timezone)->toDateString() <= $day->toDateString()
         && $d->planned_end_at->copy()->timezone($timezone)->toDateString() >= $day->toDateString());
+    // Trips that touch a given local day.
+    $tripsOn = fn ($day) => $bookings->filter(fn ($b) => $b->pickup_at->copy()->timezone($timezone)->toDateString() <= $day->toDateString()
+        && $b->return_at->copy()->timezone($timezone)->toDateString() >= $day->toDateString());
+    $fleet = $vehicles->count();
 @endphp
 
 <x-layouts::app title="Calendar">
@@ -43,6 +47,28 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @if ($bookings->isNotEmpty())
+                            <tr>
+                                <th scope="row" class="text-nowrap">Trips<div class="small text-body-secondary fw-normal">Bookings and enquiries</div></th>
+                                @foreach ($days as $day)
+                                    @php
+                                        $trips = $tripsOn($day);
+                                        // Red: more confirmed trips than vehicles. Yellow: enquiries would push it over.
+                                        $clash = $trips->where('status', \App\Domain\Bookings\Enums\BookingStatus::Confirmed)->count() > $fleet ? 'danger' : ($trips->count() > $fleet ? 'warning' : null);
+                                    @endphp
+                                    <td @class(['small p-1', 'bg-danger-subtle' => $clash === 'danger', 'bg-warning-subtle' => $clash === 'warning'])
+                                        @if ($clash) title="More trips than vehicles on this day. Check the times." @endif>
+                                        @if ($clash)<span class="visually-hidden">Clash: more trips than vehicles.</span>@endif
+                                        @foreach ($trips as $trip)
+                                            <a href="{{ route('bookings.show', $trip) }}" class="d-block text-decoration-none mb-1">
+                                                <x-status :tone="$trip->status->tone()" class="text-wrap"
+                                                    title="{{ $trip->number }} · {{ $trip->status->label() }}{{ $trip->schedule_change ? ' · '.ucfirst($trip->schedule_change) : '' }} · {{ $trip->customer->name }}">{{ \Illuminate\Support\Str::afterLast($trip->number, '/') }} {{ \Illuminate\Support\Str::before($trip->customer->name, ' ') }}</x-status>
+                                            </a>
+                                        @endforeach
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endif
                         @foreach ($vehicles as $vehicle)
                             <tr>
                                 <th scope="row" class="text-nowrap"><a href="{{ route('vehicles.show', $vehicle) }}">{{ $vehicle->displayRegistration() }}</a><div class="small text-body-secondary fw-normal">{{ $vehicle->model }}</div></th>
@@ -60,6 +86,12 @@
                     </tbody>
                 </table>
             </div>
+            @if ($bookings->isNotEmpty())
+                <p class="small text-body-secondary px-3 py-2 mb-0">
+                    Trips row: every enquiry, quote and confirmed booking. A <span class="bg-danger-subtle px-1">red day</span> has more confirmed trips than vehicles;
+                    a <span class="bg-warning-subtle px-1">yellow day</span> would have, if the enquiries are confirmed. Hover a trip for its status.
+                </p>
+            @endif
         @endif
     </x-card>
 </x-layouts::app>

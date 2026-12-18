@@ -2,8 +2,10 @@
 
 namespace App\Domain\Bookings\Http;
 
+use App\Domain\Bookings\Bookings;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Models\Booking;
+use App\Domain\Bookings\Models\BookingFollowUp;
 use App\Domain\Bookings\Models\Quotation;
 use App\Domain\Fleet\Enums\VehicleCategory;
 use App\Domain\Fleet\Models\Vehicle;
@@ -37,23 +39,38 @@ class BookingController
         $request->validate(['pickup' => ['nullable', 'string', 'max:255'], 'drop' => ['nullable', 'string', 'max:255'],
             'itinerary' => ['nullable', 'string', 'max:2000'], 'plan_km' => ['nullable', 'integer', 'between:1,100000']]);
 
+        $user = $request->user();
+
         return view('bookings.create', [
             // From the trip planner: ?pickup=&drop=&itinerary=&plan_km=
             'booking' => new Booking(['party_id' => $request->integer('customer') ?: null,
                 'pickup_location' => $request->query('pickup'), 'drop_location' => $request->query('drop')]),
             'itinerary' => (string) $request->query('itinerary', ''),
             'planKm' => $request->integer('plan_km') ?: null,
-            'customers' => $this->customers(),
+            'canPick' => $user->can('parties.view'),
+            'customers' => $user->can('parties.view') ? $this->customers() : collect(),
+            // People who cannot open bookings (drivers, mechanics) see what became of their own enquiries here.
+            'mine' => $user->can('bookings.view') ? collect() : Booking::where('created_by', $user->id)->latest('id')->limit(10)->get(),
         ]);
     }
 
-    /** An enquiry, with a new customer created on the spot if needed (a phone call is enough). */
+    /**
+     * An enquiry from anyone in the business, with a new customer created on the spot if needed
+     * (a phone call is enough). It waits for a reviewer unless the sender is one.
+     */
     public function store(Request $request): RedirectResponse
     {
+        $user = $request->user();
         $data = $this->validated($request);
+        $reviewer = $user->can('bookings.review');
 
-        $booking = DB::transaction(function () use ($data, $request) {
-            $customerId = $data['party_id'] ?? Party::create([
+        $booking = DB::transaction(function () use ($data, $user, $reviewer) {
+            // Senders who cannot see customers may type in an existing customer's number: reuse that customer.
+            $existing = isset($data['party_id']) ? null : Party::where('phone', $data['new_customer_phone'])->first();
+            if ($existing && ! $existing->is_customer) {
+                $existing->forceFill(['is_customer' => true])->save();
+            }
+            $customerId = $data['party_id'] ?? $existing->id ?? Party::create([
                 'kind' => 'individual', 'name' => $data['new_customer_name'], 'phone' => $data['new_customer_phone'], 'is_customer' => true,
             ])->id;
 
@@ -61,9 +78,12 @@ class BookingController
                 ...$this->bookingFields($data),
                 'party_id' => $customerId,
                 'number' => Numbers::next('BK', $data['pickup_at']),
-                'status' => BookingStatus::Enquiry,
-                'created_by' => $request->user()->id,
+                'status' => $reviewer ? BookingStatus::Enquiry : BookingStatus::Pending,
+                'created_by' => $user->id,
             ]);
+            if ($reviewer) {
+                $booking->forceFill(['reviewed_by' => $user->id, 'reviewed_at' => now()])->save();
+            }
             $this->saveStops($booking, $data['itinerary'] ?? '');
 
             return $booking;
@@ -72,16 +92,90 @@ class BookingController
             session()->put("plan_km.{$booking->id}", $request->integer('plan_km'));   // the first quote starts from the planned km
         }
 
-        return to_route('bookings.show', $booking)->with('status', "Enquiry {$booking->number} saved. Next: prepare a quote.");
+        if (! $user->can('bookings.view')) {
+            return to_route('bookings.create')->with('status', "Enquiry {$booking->number} sent to the office for review. Thank you!");
+        }
+
+        return to_route('bookings.show', $booking)->with('status', $reviewer
+            ? "Enquiry {$booking->number} saved. Next: prepare a quote."
+            : "Enquiry {$booking->number} sent for review.");
     }
 
     public function show(Booking $booking): View
     {
+        $vehicles = Vehicle::whereNull('archived_at')->where('lifecycle_status', 'active')->orderBy('registration_no')->get();
+        $overlaps = $booking->status->isLive() ? $booking->overlapping() : collect();
+
         return view('bookings.show', [
-            'booking' => $booking->load(['customer', 'stops', 'quotations.author', 'acceptedQuotation', 'duties.vehicle', 'duties.driver']),
-            'vehicles' => Vehicle::whereNull('archived_at')->where('lifecycle_status', 'active')->orderBy('registration_no')->get(),
+            'booking' => $booking->load(['customer', 'stops', 'quotations.author', 'acceptedQuotation', 'duties.vehicle', 'duties.driver',
+                'creator', 'reviewer', 'followUps.author']),
+            'vehicles' => $vehicles,
             'drivers' => Driver::whereNull('archived_at')->where('status', 'active')->orderBy('name')->get(),
+            'overlaps' => $overlaps,
+            // shortcut: counts confirmed trips that overlap this one, not whether they overlap each other; exact once a fleet has several vehicles busy.
+            'taken' => $overlaps->where('status', BookingStatus::Confirmed)->count(),
         ]);
+    }
+
+    public function approve(Request $request, Booking $booking): RedirectResponse
+    {
+        abort_unless($booking->status === BookingStatus::Pending, 422, 'Only enquiries waiting for review can be approved.');
+        $booking->forceFill(['status' => BookingStatus::Enquiry, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()])->save();
+
+        return to_route('bookings.show', $booking)->with('status', 'Enquiry approved. Next: prepare a quote.');
+    }
+
+    public function reject(Request $request, Booking $booking): RedirectResponse
+    {
+        abort_unless($booking->status === BookingStatus::Pending, 422, 'Only enquiries waiting for review can be rejected.');
+        $reason = $request->validate(['reject_reason' => ['required', 'string', 'max:255']],
+            ['reject_reason.required' => 'Give a reason, so the sender knows why.'])['reject_reason'];
+
+        // The reason shares cancel_reason: a booking is never both rejected and cancelled.
+        $booking->forceFill(['status' => BookingStatus::Rejected, 'cancel_reason' => $reason,
+            'reviewed_by' => $request->user()->id, 'reviewed_at' => now()])->save();
+
+        return to_route('bookings.show', $booking)->with('status', 'Enquiry rejected.');
+    }
+
+    /** Postpone or prepone: new dates and a reason. Assigned duties move with the trip. */
+    public function reschedule(Request $request, Booking $booking): RedirectResponse
+    {
+        $timezone = $this->current->get()->timezone;
+        $data = $request->validate([
+            'pickup_at' => ['required', 'date'],
+            'return_at' => ['required', 'date', 'after:pickup_at'],
+            'schedule_reason' => ['required', 'string', 'max:255'],
+        ], ['return_at.after' => 'The return must be after the pickup.', 'schedule_reason.required' => 'Say why the dates changed.']);
+
+        $change = Bookings::reschedule($booking, CarbonImmutable::parse($data['pickup_at'], $timezone)->utc(),
+            CarbonImmutable::parse($data['return_at'], $timezone)->utc(), $data['schedule_reason']);
+
+        return to_route('bookings.show', $booking)->with('status', 'Trip '.($change === 'rescheduled' ? 'dates changed' : $change).'.'
+            .($booking->status->isOpen() ? ' Make a new quote if the price changes.' : ''));
+    }
+
+    public function storeFollowUp(Request $request, Booking $booking): RedirectResponse
+    {
+        $data = $request->validate([
+            'due_at' => ['required', 'date'],
+            'note' => ['required', 'string', 'max:500'],
+        ], ['due_at.required' => 'When should someone follow up?', 'note.required' => 'Write what to follow up on.']);
+
+        $booking->followUps()->create([
+            'due_at' => CarbonImmutable::parse($data['due_at'], $this->current->get()->timezone)->utc(),
+            'note' => $data['note'],
+            'created_by' => $request->user()->id,
+        ]);
+
+        return to_route('bookings.show', $booking)->with('status', 'Follow-up added.');
+    }
+
+    public function followUpDone(Booking $booking, BookingFollowUp $followUp): RedirectResponse
+    {
+        $followUp->forceFill(['done_at' => now()])->save();
+
+        return back()->with('status', 'Follow-up marked done.');
     }
 
     public function edit(Booking $booking): View
@@ -120,7 +214,8 @@ class BookingController
 
     public function cancel(Request $request, Booking $booking): RedirectResponse
     {
-        abort_if(in_array($booking->status, [BookingStatus::Completed, BookingStatus::Cancelled], true), 422);
+        // An enquiry waiting for review is rejected, not cancelled.
+        abort_if(in_array($booking->status, [BookingStatus::Completed, BookingStatus::Cancelled, BookingStatus::Pending, BookingStatus::Rejected], true), 422);
         $reason = $request->validate(['cancel_reason' => ['required', 'string', 'max:255']])['cancel_reason'];
 
         $booking->forceFill(['status' => BookingStatus::Cancelled, 'cancel_reason' => $reason])->save();
@@ -157,16 +252,17 @@ class BookingController
     {
         $timezone = $this->current->get()->timezone;
         $newPhone = Phone::normalize($request->input('new_customer_phone'));
+        $seesCustomers = $request->user()->can('parties.view');
 
         $data = $request->validate([
             'party_id' => [$existingOnly ? 'required' : 'required_without:new_customer_name', 'nullable',
                 Rule::exists('parties', 'id')->where('organization_id', $this->current->id())->where('is_customer', true)],
             'new_customer_name' => $existingOnly ? ['prohibited'] : ['nullable', 'required_without:party_id', 'string', 'max:255'],
             'new_customer_phone' => $existingOnly ? ['prohibited'] : ['nullable', 'required_with:new_customer_name',
-                function (string $attribute, mixed $value, Closure $fail) use ($newPhone) {
+                function (string $attribute, mixed $value, Closure $fail) use ($newPhone, $seesCustomers) {
                     if ($newPhone === null) {
                         $fail('Enter a 10-digit Indian mobile number.');
-                    } elseif ($existing = Party::where('phone', $newPhone)->first()) {
+                    } elseif ($seesCustomers && $existing = Party::where('phone', $newPhone)->first()) {   // others never learn who has a number
                         $fail("{$existing->name} already has this number. Choose them from the customer list.");
                     }
                 }],

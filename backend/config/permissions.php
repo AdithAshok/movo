@@ -29,7 +29,8 @@ return [
         ],
         'Bookings' => [
             'bookings.view' => 'See bookings and quotes',
-            'bookings.manage' => 'Create bookings, send quotes, confirm and cancel',
+            'bookings.manage' => 'Create bookings, send quotes, confirm, cancel, change dates and follow up',
+            'bookings.review' => 'Approve or reject enquiries sent by the team (anyone signed in can send one)',
         ],
         'Duties' => [
             'duties.view' => 'See duties, duty slips and the calendar',
@@ -92,7 +93,7 @@ return [
         ],
         'Booking Manager' => [
             'dashboard.view', 'vehicles.view', 'drivers.view', 'documents.view',
-            'parties.view', 'parties.manage', 'bookings.view', 'bookings.manage', 'duties.view', 'duties.manage',
+            'parties.view', 'parties.manage', 'bookings.view', 'bookings.manage', 'bookings.review', 'duties.view', 'duties.manage',
             'expenses.view', 'billing.view', 'billing.manage', 'gps.view', 'gps.share',
         ],
         'Mechanic' => ['vehicles.view', 'documents.view', 'maintenance.view', 'maintenance.manage', 'maintenance.reminders'],

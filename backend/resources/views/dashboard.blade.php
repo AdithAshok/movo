@@ -47,7 +47,41 @@
             @can('drivers.view')
                 <div class="col-6 col-lg-3"><x-stat label="Active drivers" :value="$counts['drivers_active']" :href="route('drivers.index', ['filters' => ['status' => 'active']])" icon="id-card" /></div>
             @endcan
+            @can('bookings.review')
+                <div class="col-6 col-lg-3"><x-stat label="Enquiries to review" :value="\App\Domain\Bookings\Models\Booking::where('status', 'pending')->count()"
+                    :href="route('bookings.index', ['filters' => ['status' => 'pending']])" tone="warning" icon="hourglass" /></div>
+            @endcan
+            @can('bookings.manage')
+                @php
+                    // Due today or earlier, in the business's own day.
+                    $followUps = \App\Domain\Bookings\Models\BookingFollowUp::with('booking.customer')->whereNull('done_at')
+                        ->where('due_at', '<', $current->today()->addDay()->utc())->orderBy('due_at')->get();
+                @endphp
+                <div class="col-6 col-lg-3"><x-stat label="Follow-ups due" :value="$followUps->count()" href="#follow-ups"
+                    :tone="$followUps->contains(fn ($f) => $f->due_at->isPast()) ? 'danger' : 'warning'" icon="phone-call" /></div>
+            @endcan
         </div>
+
+        @can('bookings.manage')
+            @if ($followUps->isNotEmpty())
+                <x-card title="Follow-ups due" flush class="mb-4" id="follow-ups">
+                    <ul class="list-group list-group-flush">
+                        @foreach ($followUps->take(10) as $followUp)
+                            <li class="list-group-item">
+                                <div class="d-flex flex-wrap justify-content-between gap-2">
+                                    <span><a href="{{ route('bookings.show', $followUp->booking) }}">{{ $followUp->booking->number }}</a> · {{ $followUp->booking->customer->name }}</span>
+                                    <span @class(['small', 'text-danger-emphasis fw-medium' => $followUp->due_at->isPast(), 'text-body-secondary' => ! $followUp->due_at->isPast()])>
+                                        {{ $followUp->due_at->copy()->timezone($current->get()->timezone)->format('d M, H:i') }}
+                                    </span>
+                                </div>
+                                <div class="small">{{ $followUp->note }}</div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($followUps->count() > 10)<p class="small text-body-secondary p-3 mb-0">And {{ $followUps->count() - 10 }} more, on their bookings.</p>@endif
+                </x-card>
+            @endif
+        @endcan
 
         @can('documents.view')
             <h2 class="h3 mb-3">Documents</h2>

@@ -2,6 +2,8 @@
 <nav class="sidebar-nav" aria-label="Main">
     <ul class="nav flex-column gap-1">
         <li class="nav-item"><x-nav-link route="dashboard" icon="layout-dashboard">{{ auth()->user()?->can('dashboard.view') ? 'Dashboard' : 'Home' }}</x-nav-link></li>
+        {{-- Everyone, drivers included, can send a trip enquiry. --}}
+        <li class="nav-item"><x-nav-link route="bookings.create" icon="circle-plus">New enquiry</x-nav-link></li>
         @can('ai.use')<li class="nav-item"><x-nav-link route="ai.index" icon="sparkles">MOVO AI</x-nav-link></li>@endcan
     </ul>
 
@@ -9,7 +11,7 @@
         <div class="sidebar-section">Business</div>
         <ul class="nav flex-column gap-1">
             @can('bookings.view')
-                <li class="nav-item"><x-nav-link route="bookings.index" active="bookings.*" icon="book-open">Bookings</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="bookings.index" active="bookings.index|bookings.show|bookings.edit" icon="book-open">Bookings</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="plan" icon="signpost">Plan a trip</x-nav-link></li>
             @endcan
             @can('duties.view')
