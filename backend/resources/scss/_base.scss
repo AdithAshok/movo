@@ -1,0 +1,81 @@
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// Numbers line up in columns: money, km, dates.
+table,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.icon {
+  flex-shrink: 0;
+  stroke-width: 1.75;
+  vertical-align: -.125em;
+}
+
+// One visible focus style everywhere: 2px ring, 2px offset (WCAG 2.4.7 / 2.4.11).
+:focus-visible {
+  outline: 2px solid var(--movo-ring);
+  outline-offset: 2px;
+}
+.btn:focus-visible,
+.btn-check:focus-visible + .btn,
+.nav-link:focus-visible,
+.page-link:focus-visible,
+.btn-close:focus-visible {
+  outline: 2px solid var(--movo-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.dropdown-item:focus-visible,
+.list-group-item-action:focus-visible {
+  outline-offset: -2px;
+}
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  outline: 0;  // these use border + box-shadow ring instead
+}
+
+// Bootstrap keeps fixed colours in dark mode for text utilities; switch them to the readable dark tones.
+[data-bs-theme="dark"] {
+  --bs-primary: #{$movo-dark-primary};       --bs-primary-rgb: #{to-rgb($movo-dark-primary)};
+  --bs-success: #{$movo-dark-success};       --bs-success-rgb: #{to-rgb($movo-dark-success)};
+  --bs-warning: #{$movo-dark-warning};       --bs-warning-rgb: #{to-rgb($movo-dark-warning)};
+  --bs-danger: #{$movo-dark-danger};         --bs-danger-rgb: #{to-rgb($movo-dark-danger)};
+  --bs-info: #{$movo-dark-info};             --bs-info-rgb: #{to-rgb($movo-dark-info)};
+
+  // Outline buttons are compiled with the light tones; give their idle state the dark ones (filled states keep white on the base colour).
+  .btn-outline-success { --bs-btn-color: #{$movo-dark-success}; --bs-btn-border-color: #{$movo-dark-success}; }
+  .btn-outline-danger { --bs-btn-color: #{$movo-dark-danger}; --bs-btn-border-color: #{$movo-dark-danger}; }
+}
+
+// Stacked radios / checkboxes are small (16px): space them so each keeps a 24px target area (WCAG 2.5.8).
+.form-check + .form-check {
+  margin-top: .5rem;
+}
+
+// Touch screens get 44px targets.
+@media (pointer: coarse) {
+  .btn:not(.btn-sm),
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

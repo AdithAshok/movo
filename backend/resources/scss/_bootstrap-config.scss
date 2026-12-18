@@ -1,0 +1,138 @@
+// Bootstrap 5.3 variables mapped to MOVO tokens. Loaded before Bootstrap's own defaults.
+
+// Colours
+$primary: $movo-primary;
+$success: $movo-success;
+$warning: $movo-warning;
+$danger: $movo-danger;
+$info: $movo-info;
+$min-contrast-ratio: 4.5;
+
+$primary-text-emphasis: $movo-primary-hover;   $primary-bg-subtle: $movo-primary-subtle;
+$success-text-emphasis: $movo-success;         $success-bg-subtle: $movo-success-bg;
+$warning-text-emphasis: $movo-warning;         $warning-bg-subtle: $movo-warning-bg;
+$danger-text-emphasis: $movo-danger;           $danger-bg-subtle: $movo-danger-bg;
+$info-text-emphasis: $movo-info;               $info-bg-subtle: $movo-info-bg;
+
+$primary-text-emphasis-dark: $movo-dark-primary;   $primary-bg-subtle-dark: rgba($movo-dark-primary, .14);
+$success-text-emphasis-dark: $movo-dark-success;   $success-bg-subtle-dark: rgba($movo-dark-success, .12);
+$warning-text-emphasis-dark: $movo-dark-warning;   $warning-bg-subtle-dark: rgba($movo-dark-warning, .12);
+$danger-text-emphasis-dark: $movo-dark-danger;     $danger-bg-subtle-dark: rgba($movo-dark-danger, .12);
+$info-text-emphasis-dark: $movo-dark-info;         $info-bg-subtle-dark: rgba($movo-dark-info, .12);
+
+$body-bg: $movo-bg;
+$body-color: $movo-text;
+$body-secondary-color: $movo-text-2;
+$body-tertiary-color: $movo-text-3;
+$body-secondary-bg: $movo-surface-2;
+$body-tertiary-bg: $movo-bg;
+$border-color: $movo-border;
+$code-color: $movo-text-2;
+$code-color-dark: $movo-dark-text-2;
+$link-color: $movo-primary;
+// Links stay underlined so they are not told apart by colour alone (WCAG 1.4.1).
+$link-underline-opacity: .5;
+
+$body-bg-dark: $movo-dark-bg;
+$body-color-dark: $movo-dark-text;
+$body-secondary-color-dark: $movo-dark-text-2;
+$body-tertiary-color-dark: $movo-dark-text-3;
+$body-secondary-bg-dark: $movo-dark-surface-2;
+$body-tertiary-bg-dark: $movo-dark-surface;
+$border-color-dark: $movo-dark-border;
+$link-color-dark: $movo-dark-primary;
+$link-hover-color-dark: $movo-dark-primary;
+
+// Surfaces follow the theme through CSS variables
+$card-bg: var(--movo-surface);
+$dropdown-bg: var(--movo-surface);
+$modal-content-bg: var(--movo-surface);
+$offcanvas-bg-color: var(--movo-surface);
+$list-group-bg: var(--movo-surface);
+$toast-background-color: var(--movo-surface);
+$popover-bg: var(--movo-surface);
+$input-bg: var(--movo-surface);
+$form-check-input-bg: var(--movo-surface);
+$input-border-color: var(--movo-border-input);
+$form-check-input-border: 1px solid var(--movo-border-input);
+$input-placeholder-color: var(--movo-text-3);
+$input-focus-border-color: var(--movo-ring);
+$input-focus-box-shadow: 0 0 0 1px var(--movo-ring);   // border + 1px = 2px ring
+$form-select-focus-box-shadow: $input-focus-box-shadow;
+$form-check-input-focus-box-shadow: 0 0 0 2px var(--movo-surface), 0 0 0 4px var(--movo-ring);
+
+// Typography: Inter, 14px base, weights 400/500/600 only
+$font-family-sans-serif: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+$font-size-base: .875rem;     // 14
+$font-size-sm: .8125rem;      // 13
+$font-size-lg: 1rem;          // 16
+$line-height-base: 1.4286;    // 20/14
+$line-height-sm: 1.3846;      // 18/13
+$line-height-lg: 1.5;         // 24/16
+$small-font-size: .8572em;    // 12 on a 14 body (.8571 rounds to 11.999px, flagged as below 12)
+$font-weight-bold: 600;
+$font-weight-bolder: 600;
+$headings-font-weight: 600;
+$headings-line-height: 1.35;
+$h1-font-size: 1.5rem;        // 24 dashboard/marketing only
+$h2-font-size: 1.25rem;       // 20 page title
+$h3-font-size: 1.125rem;      // 18 section
+$h4-font-size: 1rem;          // 16 card title
+$h5-font-size: .875rem;
+$h6-font-size: .75rem;
+
+// 4-pt spacing scale: 1=4 2=8 3=12 4=16 5=24 6=32 7=48
+$spacer: 1rem;
+$spacers: (0: 0, 1: .25rem, 2: .5rem, 3: .75rem, 4: 1rem, 5: 1.5rem, 6: 2rem, 7: 3rem);
+
+// Radii: 4 badges, 6 controls, 8 cards/menus, 12 dialogs/drawers
+$border-radius-sm: .25rem;
+$border-radius: .375rem;
+$border-radius-lg: .5rem;
+$border-radius-xl: .75rem;
+$card-border-radius: $border-radius-lg;
+$dropdown-border-radius: $border-radius-lg;
+$modal-content-border-radius: $border-radius-xl;
+$badge-border-radius: $border-radius-sm;
+
+// Controls: 32 / 36 / 44 px tall
+$input-btn-padding-y: .4375rem;
+$input-btn-padding-x: .75rem;
+$input-btn-font-size: $font-size-base;
+$input-btn-line-height: $line-height-base;
+$input-btn-padding-y-sm: .3125rem;
+$input-btn-padding-x-sm: .625rem;
+$input-btn-font-size-sm: $font-size-sm;
+$input-btn-padding-y-lg: .6875rem;
+$input-btn-padding-x-lg: 1rem;
+$input-btn-font-size-lg: $font-size-base;
+$btn-font-weight: 500;
+$form-label-font-weight: 500;
+$form-label-margin-bottom: .25rem;
+$form-text-margin-top: .25rem;
+$form-text-color: var(--movo-text-2);
+
+// Tables: 40 px rows, tabular numbers (set in _base.scss)
+$table-cell-padding-y: .625rem;
+$table-cell-padding-x: .75rem;
+$table-cell-padding-y-sm: .375rem;
+$table-th-font-weight: 500;
+$table-bg: transparent;
+$table-hover-bg-factor: .04;
+
+// Badges, cards, dialogs
+$badge-font-size: .75rem;
+$badge-font-weight: 500;
+$badge-padding-y: .25rem;
+$badge-padding-x: .5rem;
+$card-spacer-y: 1rem;
+$card-spacer-x: 1rem;
+$card-cap-padding-y: .75rem;
+$card-cap-bg: transparent;
+$modal-header-padding: 1rem 1.25rem;
+$modal-inner-padding: 1.25rem;
+$offcanvas-horizontal-width: 28rem;
+
+// Motion: short, ease-out
+$transition-base: all .15s ease-out;
+$btn-transition: color .15s ease-out, background-color .15s ease-out, border-color .15s ease-out;

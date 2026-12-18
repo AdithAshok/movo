@@ -1,0 +1,96 @@
+// MOVO design tokens — the single source for web colours, shadows and sizes.
+// Hex values and their WCAG contrast ratios: docs/analysis.md section 12.
+
+// Brand
+$movo-midnight: #0B1230;
+$movo-primary: #3346D3;
+$movo-primary-hover: #2A3AB5;
+$movo-primary-pressed: #22308F;
+$movo-primary-subtle: #EEF0FD;
+$movo-teal: #0D9488;
+$movo-teal-text: #0B7A75;
+
+// Light theme
+$movo-bg: #F7F8FA;
+$movo-surface: #FFFFFF;
+$movo-surface-2: #F1F3F6;
+$movo-border: #E1E5EB;
+$movo-border-input: #858FA1;   // 3.26:1 on white: meets 1.4.11 for control boundaries
+$movo-text: #161B26;
+$movo-text-2: #4A5365;
+$movo-text-3: #646D80;
+$movo-success: #0E7553;  $movo-success-bg: #E7F5EE;
+$movo-warning: #985606;  $movo-warning-bg: #FDF2E2;
+$movo-danger: #C2302B;   $movo-danger-bg: #FCEAE9;
+$movo-info: #1C68A8;     $movo-info-bg: #E6F0FA;
+
+// Dark theme
+$movo-dark-bg: #0B0F17;
+$movo-dark-surface: #121826;
+$movo-dark-surface-2: #192132;
+$movo-dark-border: #263044;
+$movo-dark-border-input: #66728C;
+$movo-dark-text: #E7EAF0;
+$movo-dark-text-2: #A4ADBD;
+$movo-dark-text-3: #8691A4;
+$movo-dark-primary: #8D98FF;        // text, links, focus ring
+$movo-dark-primary-fill: #4F5FEA;   // button fill (white text 5.05:1)
+$movo-dark-teal: #2DD4BF;
+$movo-dark-success: #3CC98D;
+$movo-dark-warning: #F0A53A;
+$movo-dark-danger: #F47C76;
+$movo-dark-info: #5DAAF0;
+
+:root,
+[data-bs-theme="light"] {
+  --movo-bg: #{$movo-bg};
+  --movo-surface: #{$movo-surface};
+  --movo-surface-2: #{$movo-surface-2};
+  --movo-border: #{$movo-border};
+  --movo-border-input: #{$movo-border-input};
+  --movo-text: #{$movo-text};
+  --movo-text-2: #{$movo-text-2};
+  --movo-text-3: #{$movo-text-3};
+  --movo-brand-ink: #{$movo-midnight};
+  --movo-accent: #{$movo-teal};
+  --movo-primary: #{$movo-primary};
+  --movo-primary-fill: #{$movo-primary};
+  --movo-primary-fill-hover: #{$movo-primary-hover};
+  --movo-primary-fill-active: #{$movo-primary-pressed};
+  --movo-primary-subtle: #{$movo-primary-subtle};
+  --movo-primary-subtle-text: #{$movo-primary-hover};
+  --movo-ring: #{$movo-primary};
+  --movo-success: #{$movo-success};  --movo-success-bg: #{$movo-success-bg};
+  --movo-warning: #{$movo-warning};  --movo-warning-bg: #{$movo-warning-bg};
+  --movo-danger: #{$movo-danger};    --movo-danger-bg: #{$movo-danger-bg};
+  --movo-info: #{$movo-info};        --movo-info-bg: #{$movo-info-bg};
+  --movo-shadow-menu: 0 4px 12px rgba(16, 24, 40, .08), 0 1px 3px rgba(16, 24, 40, .06);
+  --movo-shadow-dialog: 0 16px 40px rgba(16, 24, 40, .16);
+}
+
+[data-bs-theme="dark"] {
+  --movo-bg: #{$movo-dark-bg};
+  --movo-surface: #{$movo-dark-surface};
+  --movo-surface-2: #{$movo-dark-surface-2};
+  --movo-border: #{$movo-dark-border};
+  --movo-border-input: #{$movo-dark-border-input};
+  --movo-text: #{$movo-dark-text};
+  --movo-text-2: #{$movo-dark-text-2};
+  --movo-text-3: #{$movo-dark-text-3};
+  --movo-brand-ink: #{$movo-dark-text};
+  --movo-accent: #{$movo-dark-teal};
+  --movo-primary: #{$movo-dark-primary};
+  --movo-primary-fill: #{$movo-dark-primary-fill};
+  --movo-primary-fill-hover: #{mix(#fff, $movo-dark-primary-fill, 10%)};
+  --movo-primary-fill-active: #{mix(#000, $movo-dark-primary-fill, 10%)};
+  --movo-primary-subtle: #{rgba($movo-dark-primary, .14)};
+  --movo-primary-subtle-text: #{$movo-dark-primary};
+  --movo-ring: #{$movo-dark-primary};
+  --movo-success: #{$movo-dark-success};  --movo-success-bg: #{rgba($movo-dark-success, .12)};
+  --movo-warning: #{$movo-dark-warning};  --movo-warning-bg: #{rgba($movo-dark-warning, .12)};
+  --movo-danger: #{$movo-dark-danger};    --movo-danger-bg: #{rgba($movo-dark-danger, .12)};
+  --movo-info: #{$movo-dark-info};        --movo-info-bg: #{rgba($movo-dark-info, .12)};
+  // Dark mode separates layers by surface tone and borders, not shadows.
+  --movo-shadow-menu: 0 0 0 1px #{$movo-dark-border};
+  --movo-shadow-dialog: 0 0 0 1px #{$movo-dark-border};
+}

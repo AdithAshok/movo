@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Domain\People\Models;
+
+use App\Domain\Audit\Audited;
+use App\Domain\Documents\Documents;
+use App\Domain\Documents\ExpiryStatus;
+use App\Domain\Documents\Models\Document;
+use App\Domain\Identity\Models\User;
+use App\Domain\People\Enums\DriverStatus;
+use App\Domain\People\Enums\PayType;
+use App\Domain\Tenancy\BelongsToOrganization;
+use App\Domain\Tenancy\CurrentOrganization;
+use App\Domain\Tenancy\Models\Branch;
+use Database\Factories\DriverFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $organization_id added by the $table->tenant() migration helper, which Larastan cannot read
+ * @property DriverStatus $status
+ * @property PayType|null $pay_type
+ * @property Carbon|null $licence_expiry
+ * @property Carbon|null $date_of_birth
+ * @property Carbon|null $joining_date
+ * @property Carbon|null $archived_at
+ */
+#[UseFactory(DriverFactory::class)]
+class Driver extends Model
+{
+    use Audited, BelongsToOrganization;
+
+    /** @use HasFactory<DriverFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'branch_id', 'name', 'phone', 'address', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone',
+        'licence_no', 'licence_class', 'licence_expiry', 'joining_date', 'pay_type', 'pay_rate_minor',
+        'daily_allowance_minor', 'status', 'notes',
+    ];
+
+    /** @return array<string, string|class-string> */
+    protected function casts(): array
+    {
+        return [
+            'status' => DriverStatus::class,
+            'pay_type' => PayType::class,
+            'licence_expiry' => 'date',
+            'date_of_birth' => 'date',
+            'joining_date' => 'date',
+            'archived_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Driver $driver) {
+            Documents::syncDriverLicence($driver);
+            Documents::ensureRequired($driver);
+        });
+    }
+
+    /** @return MorphMany<Document, $this> */
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable');
+    }
+
+    public function licenceStatus(): ExpiryStatus
+    {
+        return ExpiryStatus::for($this->licence_expiry, app(CurrentOrganization::class)->today());
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+}

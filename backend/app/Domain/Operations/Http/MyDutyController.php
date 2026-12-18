@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Domain\Operations\Http;
+
+use App\Domain\Expenses\Expenses;
+use App\Domain\Ledger\DriverAccounts;
+use App\Domain\Ledger\Ledger;
+use App\Domain\Ledger\Models\JournalLine;
+use App\Domain\Operations\Duties;
+use App\Domain\Operations\Enums\DutyStatus;
+use App\Domain\Operations\Models\Duty;
+use App\Domain\Operations\Models\DutyInspection;
+use App\Domain\People\Models\Driver;
+use App\Domain\Telemetry\TripShares;
+use App\Domain\Tenancy\CurrentOrganization;
+use App\Support\Images;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/**
+ * The driver's own duties, on their phone. Access comes from the driver record linked to the
+ * signed-in user (not from office permissions): a driver only ever sees their own duties.
+ */
+class MyDutyController
+{
+    public function index(Request $request): View
+    {
+        $driver = $this->driver($request);
+        $duties = Duty::with(['booking.customer', 'booking.stops', 'vehicle'])->where('driver_id', $driver->id)
+            ->where('status', '!=', DutyStatus::Cancelled)->orderBy('planned_start_at')->get();
+
+        $open = $duties->filter(fn (Duty $d) => $d->status !== DutyStatus::Completed);
+
+        return view('my.duties', [
+            'driver' => $driver,
+            'current' => $open->firstWhere('status', DutyStatus::InProgress) ?? $open->first(),
+            'upcoming' => $open->values(),
+            'recent' => $duties->where('status', DutyStatus::Completed)->sortByDesc('actual_end_at')->take(5)->values(),
+            // The driver sees their own account with the office: trip pay and costs owed to them, cash they hold.
+            'balance' => DriverAccounts::balance($driver),
+            'statement' => JournalLine::where('journal_lines.account_id', Ledger::account('drivers')->id)->where('journal_lines.driver_id', $driver->id)
+                ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+                ->orderByDesc('journal_entries.entry_date')->orderByDesc('journal_lines.id')->limit(8)
+                ->get(['journal_lines.debit_minor', 'journal_lines.credit_minor', 'journal_entries.entry_date', 'journal_entries.narration']),
+        ]);
+    }
+
+    public function show(Request $request, Duty $duty): View
+    {
+        $this->ensureOwn($request, $duty);
+
+        return view('my.duty', ['duty' => $duty->load(['booking.customer', 'booking.stops', 'vehicle', 'startReading', 'endReading', 'expenses'])]);
+    }
+
+    public function accept(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        if ($duty->status !== DutyStatus::Assigned) {
+            throw ValidationException::withMessages(['duty' => 'This duty has already been accepted or started.']);
+        }
+        $duty->forceFill(['status' => DutyStatus::Accepted])->save();
+
+        return to_route('my.duties.show', $duty)->with('status', 'Accepted. The office can see it.');
+    }
+
+    /** Vehicle check, odometer and photo in one step. */
+    public function start(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        $items = array_keys(config('inspection.items'));
+        $data = $request->validate([
+            'reading_km' => ['required', 'integer', 'between:0,9999999'],
+            'photo' => $this->photoRules(),
+            'check' => ['required', 'array'],
+            ...collect($items)->mapWithKeys(fn ($key) => ["check.{$key}" => ['required', Rule::in(['ok', 'problem'])]])->all(),
+            'check_notes' => ['nullable', 'string', 'max:1000'],
+        ], $this->messages() + ['check.*.required' => 'Mark every item OK or Problem.']);
+
+        $problems = count(array_filter($data['check'], fn ($v) => $v === 'problem'));
+        if ($problems > 0 && blank($data['check_notes'] ?? null)) {
+            throw ValidationException::withMessages(['check_notes' => 'Describe the problem so the office can act on it.']);
+        }
+
+        DB::transaction(function () use ($duty, $data, $items, $problems, $request) {
+            Duties::start($duty, (int) $data['reading_km'], Carbon::now(), $request->file('photo'), $request->user());
+            DutyInspection::create([
+                'duty_id' => $duty->id, 'stage' => 'start',
+                'items' => collect($items)->mapWithKeys(fn ($key) => [$key => $data['check'][$key]])->all(),
+                'problems' => $problems, 'notes' => $data['check_notes'] ?? null, 'recorded_by' => $request->user()->id,
+            ]);
+        });
+
+        return to_route('my.duties.show', $duty)->with('status', 'Duty started. Drive safely.');
+    }
+
+    public function end(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        $data = $request->validate([
+            'reading_km' => ['required', 'integer', 'between:0,9999999'],
+            'photo' => $this->photoRules(),
+            'customer_ack_name' => ['required', 'string', 'max:255'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
+        ], $this->messages() + ['customer_ack_name.required' => 'Ask the customer for their name: it confirms the trip and the km.']);
+
+        DB::transaction(function () use ($duty, $data, $request) {
+            Duties::end($duty, (int) $data['reading_km'], Carbon::now(), $request->file('photo'), $data['customer_ack_name'], $request->user());
+            if (filled($data['remarks'] ?? null)) {
+                $duty->forceFill(['notes' => trim(($duty->notes ? $duty->notes."\n" : '').'Driver: '.$data['remarks'])])->save();
+            }
+        });
+
+        $duty->load(['startReading', 'endReading']);
+
+        return to_route('my.duties.show', $duty)->with('status', "Duty finished: {$duty->kilometres()} km. Thank you.");
+    }
+
+    /** Toll, fuel, parking... during or just after the duty; the office approves it. */
+    public function expense(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        if (! in_array($duty->status, [DutyStatus::InProgress, DutyStatus::Completed], true)) {
+            throw ValidationException::withMessages(['duty' => 'Add expenses once the duty has started.']);
+        }
+        $data = $request->validate(Expenses::rules(), Expenses::messages());
+
+        Expenses::record([...$data, 'spent_on' => app(CurrentOrganization::class)->today()->toDateString(),
+            'vehicle_id' => $duty->vehicle_id, 'duty_id' => $duty->id, 'driver_id' => $duty->driver_id], $request->file('receipt'), $request->user());
+
+        return to_route('my.duties.show', $duty)->with('status', 'Expense sent to the office for approval.');
+    }
+
+    /** A live location link for the passengers of the driver's own duty. */
+    public function share(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        $url = TripShares::create($duty, $request->boolean('show_driver_phone'), $request->user());
+
+        return to_route('my.duties.show', $duty)->with('share_url', $url)->with('status', 'Link made. Send it to the passenger now.');
+    }
+
+    public function unshare(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        TripShares::revoke($duty);
+
+        return to_route('my.duties.show', $duty)->with('status', 'Location sharing turned off.');
+    }
+
+    private function driver(Request $request): Driver
+    {
+        $driver = Driver::where('user_id', $request->user()->id)->whereNull('archived_at')->first();
+        abort_if($driver === null, 403, 'Your account is not linked to a driver in this business. Ask the office to give you app access.');
+
+        return $driver;
+    }
+
+    private function ensureOwn(Request $request, Duty $duty): void
+    {
+        abort_unless($duty->driver_id === $this->driver($request)->id, 404);
+    }
+
+    /** @return list<mixed> */
+    private function photoRules(): array
+    {
+        return ['required', 'image', 'mimes:jpeg,png,webp', 'max:10240', function (string $attribute, mixed $file, Closure $fail) {
+            if ($file instanceof UploadedFile && Images::tooLarge($file)) {
+                $fail('This photo is too large. Use the camera\'s normal mode.');
+            }
+        }];
+    }
+
+    /** @return array<string, string> */
+    private function messages(): array
+    {
+        return [
+            'reading_km.required' => 'Enter the odometer reading.',
+            'reading_km.integer' => 'Enter whole km, for example 48213.',
+            'photo.required' => 'Take a photo of the odometer.',
+        ];
+    }
+}

@@ -1,0 +1,93 @@
+import '@fontsource-variable/inter';
+import * as bootstrap from 'bootstrap';
+
+window.bootstrap = bootstrap;
+
+const root = document.documentElement;
+const store = {
+    get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode: not persisted */ } },
+};
+
+// Theme: system | light | dark. The inline script in the layout head sets it before first paint.
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+let theme = store.get('movo-theme') || 'system';
+
+function applyTheme() {
+    root.dataset.bsTheme = theme === 'dark' || (theme === 'system' && prefersDark.matches) ? 'dark' : 'light';
+    document.querySelectorAll('[data-theme-choice]').forEach((el) => {
+        el.setAttribute('aria-checked', String(el.dataset.themeChoice === theme));
+    });
+}
+prefersDark.addEventListener('change', applyTheme);
+document.addEventListener('DOMContentLoaded', () => {
+    applyTheme();
+    const collapsed = root.classList.contains('sidebar-collapsed');
+    document.querySelectorAll('[data-sidebar-collapse]').forEach((el) => el.setAttribute('aria-expanded', String(!collapsed)));
+});
+
+document.addEventListener('click', (event) => {
+    const choice = event.target.closest('[data-theme-choice]');
+    if (choice) {
+        theme = choice.dataset.themeChoice;
+        store.set('movo-theme', theme);
+        applyTheme();
+    }
+
+    const copy = event.target.closest('[data-copy]');
+    if (copy) {
+        // No clipboard API off HTTPS (e.g. a phone on the office network).
+        (navigator.clipboard ? navigator.clipboard.writeText(copy.dataset.copy) : Promise.reject(new Error('no clipboard')))
+            .then(() => window.movoToast('Copied'), () => window.movoToast('Could not copy: select the link and copy it', 'danger'));
+    }
+
+    const collapse = event.target.closest('[data-sidebar-collapse]');
+    if (collapse) {
+        const collapsed = root.classList.toggle('sidebar-collapsed');
+        store.set('movo-sidebar', collapsed ? 'collapsed' : 'expanded');
+        collapse.setAttribute('aria-expanded', String(!collapsed));
+    }
+});
+
+// Toasts: movoToast('Saved', 'success') or a browser event { message, tone } (Livewire: $this->dispatch('toast', ...)).
+window.movoToast = (message, tone = 'success') => {
+    const container = document.getElementById('toasts');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'toast align-items-center';
+    el.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
+    el.style.borderInlineStart = `4px solid var(--movo-${tone})`;
+    el.innerHTML = `<div class="d-flex"><div class="toast-body"></div>
+        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
+    el.querySelector('.toast-body').textContent = message;
+    container.append(el);
+    el.addEventListener('hidden.bs.toast', () => el.remove());
+    new bootstrap.Toast(el, { delay: tone === 'danger' ? 8000 : 4000 }).show();
+};
+window.addEventListener('toast', (event) => window.movoToast(event.detail.message, event.detail.tone));
+
+// Example buttons that put their text into a field (MOVO AI's example questions).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-fill]');
+    if (!button) return;
+    const field = document.querySelector(button.dataset.fill);
+    field.value = button.dataset.value;
+    field.focus();
+});
+
+// A form in a modal that failed validation comes back with the modal closed: reopen it so its errors are seen.
+document.addEventListener('DOMContentLoaded', () => {
+    const invalid = document.querySelector('.modal .is-invalid');
+    if (invalid) bootstrap.Modal.getOrCreateInstance(invalid.closest('.modal')).show();
+});
+
+// Livewire request failures: a short message instead of a blank or debug modal. 419 (expired page) keeps Livewire's own prompt.
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('request', ({ fail }) => {
+        fail(({ status, preventDefault }) => {
+            if (status === 419) return;
+            preventDefault();
+            window.movoToast(status === 403 ? 'You do not have access to do that.' : 'Something went wrong. Check your connection and try again.', 'danger');
+        });
+    });
+});

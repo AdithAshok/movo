@@ -1,0 +1,140 @@
+// App shell: 248px sidebar (64px collapsed) + 56px header. Below lg the sidebar is an off-canvas drawer.
+$sidebar-width: 248px;
+$sidebar-collapsed: 64px;
+
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  height: 56px;
+  padding: 0 1rem;
+  background: var(--movo-surface);
+  border-bottom: 1px solid var(--movo-border);
+}
+.app-content {
+  flex: 1;
+  padding: 1rem;
+  @include media-breakpoint-up(md) { padding: 1.5rem; }
+}
+
+.sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 1rem;
+  flex-shrink: 0;
+}
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem .75rem 1rem;
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .75rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--movo-text-2);
+    font-weight: 500;
+
+    &:hover {
+      background: var(--movo-surface-2);
+      color: var(--movo-text);
+      text-decoration: none;
+    }
+    &.active {
+      background: var(--movo-primary-subtle);
+      color: var(--movo-primary-subtle-text);
+    }
+  }
+}
+.sidebar-section {
+  padding: 1rem .75rem .25rem;
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--movo-text-3);
+}
+.sidebar-mark { display: none; }
+
+@include media-breakpoint-up(lg) {
+  .app-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    flex: 0 0 $sidebar-width;
+    width: $sidebar-width;
+    background: var(--movo-surface);
+    border-right: 1px solid var(--movo-border);
+    transition: width .2s ease-out, flex-basis .2s ease-out;
+  }
+  .sidebar-open-btn { display: none; }
+
+  html.sidebar-collapsed {
+    .app-sidebar {
+      flex-basis: $sidebar-collapsed;
+      width: $sidebar-collapsed;
+    }
+    .sidebar-full { display: none; }
+    .sidebar-mark { display: inline-flex; }
+    .sidebar-brand { padding: 0; justify-content: center; }
+    .sidebar-nav .nav-link { justify-content: center; padding-inline: 0; }
+    .sidebar-section { visibility: hidden; height: .75rem; padding: 0; }
+    // Labels stay in the accessibility tree; links also carry title tooltips.
+    .nav-label {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  }
+}
+html[data-bs-theme="dark"] .theme-icon-light,
+html[data-bs-theme="light"] .theme-icon-dark {
+  display: none;
+}
+
+@include media-breakpoint-down(lg) {
+  .sidebar-collapse-btn { display: none; }
+}
+
+// Report header: the business's own logo next to the report title.
+.report-logo {
+  max-height: 48px;
+  max-width: 160px;
+  object-fit: contain;
+}
+
+// Reports print as clean pages: no navigation, buttons, filters or pagination; light background.
+@media print {
+  .app-sidebar,
+  .app-header,
+  .no-print,
+  .pagination,
+  .toast-container,
+  .skip-link { display: none !important; }
+  .app { display: block; }
+  .app-content { padding: 0; }
+  body { background: #fff; color: #000; }
+  .card { border: 0; box-shadow: none; }
+  a { color: inherit; text-decoration: none; }
+}

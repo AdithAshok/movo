@@ -1,0 +1,8 @@
+{
+    "terminal.integrated.env.windows": {
+        "PATH": "C:\\wamp64\\bin\\php\\php8.3.14;${env:PATH}",
+        "PHP_INI_SCAN_DIR": "${workspaceFolder}\\.dev\\php",
+        "COMPOSER_MEMORY_LIMIT": "-1"
+    },
+    "php.validate.executablePath": "C:\\wamp64\\bin\\php\\php8.3.14\\php.exe"
+}

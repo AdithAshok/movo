@@ -1,0 +1,157 @@
+// Buttons --------------------------------------------------------------------
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+.btn-icon {
+  padding-inline: var(--bs-btn-padding-y);
+  aspect-ratio: 1;
+}
+.btn-primary {
+  --bs-btn-bg: var(--movo-primary-fill);
+  --bs-btn-border-color: var(--movo-primary-fill);
+  --bs-btn-hover-bg: var(--movo-primary-fill-hover);
+  --bs-btn-hover-border-color: var(--movo-primary-fill-hover);
+  --bs-btn-active-bg: var(--movo-primary-fill-active);
+  --bs-btn-active-border-color: var(--movo-primary-fill-active);
+  --bs-btn-disabled-bg: var(--movo-primary-fill);
+  --bs-btn-disabled-border-color: var(--movo-primary-fill);
+}
+.btn-secondary {
+  --bs-btn-color: var(--movo-text);
+  --bs-btn-bg: var(--movo-surface);
+  --bs-btn-border-color: var(--movo-border-input);
+  --bs-btn-hover-color: var(--movo-text);
+  --bs-btn-hover-bg: var(--movo-surface-2);
+  --bs-btn-hover-border-color: var(--movo-border-input);
+  --bs-btn-active-color: var(--movo-text);
+  --bs-btn-active-bg: var(--movo-surface-2);
+  --bs-btn-active-border-color: var(--movo-text-3);
+  --bs-btn-disabled-color: var(--movo-text-3);
+  --bs-btn-disabled-bg: var(--movo-surface);
+  --bs-btn-disabled-border-color: var(--movo-border);
+}
+.btn-ghost {
+  --bs-btn-color: var(--movo-text-2);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--movo-text);
+  --bs-btn-hover-bg: var(--movo-surface-2);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--movo-text);
+  --bs-btn-active-bg: var(--movo-surface-2);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--movo-text-3);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: transparent;
+}
+
+// Status: icon + label + colour, never colour alone --------------------------
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .125rem .5rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  white-space: nowrap;
+  color: var(--movo-text-2);
+  background: var(--movo-surface-2);
+}
+@each $tone in success, warning, danger, info {
+  .status-#{$tone} {
+    color: var(--movo-#{$tone});
+    background: var(--movo-#{$tone}-bg);
+  }
+}
+.status-primary {
+  color: var(--movo-primary-subtle-text);
+  background: var(--movo-primary-subtle);
+}
+
+// Cards, menus, dialogs --------------------------------------------------------
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.card-title {
+  font-size: 1rem;
+  margin: 0;
+}
+.dropdown-menu {
+  box-shadow: var(--movo-shadow-menu);
+}
+.modal-content {
+  --bs-modal-border-width: 0;
+  box-shadow: var(--movo-shadow-dialog);
+}
+.offcanvas {
+  --bs-offcanvas-border-color: var(--movo-border);
+}
+
+// Tables -----------------------------------------------------------------------
+.table {
+  --bs-table-color: var(--movo-text);
+  --bs-table-border-color: var(--movo-border);
+}
+.table > thead th {
+  color: var(--movo-text-2);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.card > .table-responsive > .table {
+  margin-bottom: 0;
+  > :not(caption) > * > :first-child { padding-left: 1rem; }
+  > :not(caption) > * > :last-child { padding-right: 1rem; }
+}
+
+// Dashboard tiles: a count that opens its filtered list ------------------------
+a.stat {
+  transition: border-color .15s ease-out;
+
+  &:hover {
+    border-color: var(--movo-border-input);
+  }
+}
+
+// Page header, empty state, logo ---------------------------------------------
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 {
+    font-size: 1.25rem;
+    margin: 0;
+  }
+}
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--movo-text-2);
+
+  > .icon {
+    color: var(--movo-text-3);
+    margin-bottom: .75rem;
+  }
+  h2 {
+    font-size: 1rem;
+    color: var(--movo-text);
+    margin-bottom: .25rem;
+  }
+}
+.logo {
+  display: inline-flex;
+  color: var(--movo-brand-ink);
+}
+.logo-node-fill { fill: var(--movo-accent); }
+.logo-node-stroke { stroke: var(--movo-accent); }

@@ -1,0 +1,128 @@
+@php
+    use App\Domain\Telemetry\Track;
+    $t = $track['totals'];
+    $today = app(App\Domain\Tenancy\CurrentOrganization::class)->today()->toDateString();
+    $time = fn ($at) => $at->format('g:i a');
+    // A named place shows its name (named on GPS analytics), else a map link.
+    $place = fn (array $fix) => (($named = \App\Domain\Telemetry\Places::at($places, $fix['lat'], $fix['lng'])) ? '<span class="fw-medium">'.e($named->name).'</span> · ' : '')
+        .'<a href="'.e(Track::mapUrl($fix)).'" target="_blank" rel="noopener">Map</a>';
+    $mapData = [
+        'points' => $track['points'],
+        'stops' => array_map(fn ($s) => ['lat' => $s['place']['lat'], 'lng' => $s['place']['lng'],
+            'label' => 'Stopped '.$time($s['from']).' to '.$time($s['to']).' ('.Track::duration($s['minutes']).')'], $track['stops']),
+        'overspeeds' => array_map(fn ($o) => ['lat' => $o['place']['lat'], 'lng' => $o['place']['lng'],
+            'label' => $o['speed'].' km/h at '.$time($o['from'])], $track['overspeeds']),
+    ];
+    $timeline = collect($track['trips'])->map(fn ($r) => [...$r, 'kind' => 'trip'])
+        ->concat(collect($track['stops'])->map(fn ($r) => [...$r, 'kind' => 'stop']))
+        ->sortBy(fn ($r) => $r['from']->getTimestamp())->values();
+@endphp
+
+<x-layouts::app title="Route history">
+    <x-page-header :title="'Route history · '.$vehicle->displayRegistration()">
+        <x-slot:description>{{ $date->format('l, d M Y') }}@if ($isToday) · so far today @endif</x-slot:description>
+        <x-slot:actions>
+            <x-button variant="secondary" icon="chart-column" :href="route('gps.report', ['vehicle' => $vehicle->id])">GPS report</x-button>
+        </x-slot:actions>
+    </x-page-header>
+
+    <form method="GET" action="{{ route('gps.history', $vehicle) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <div>
+            <x-input name="vehicle" label="Vehicle" type="select">
+                @foreach ($vehicles as $option)<option value="{{ $option->id }}" @selected($option->id === $vehicle->id)>{{ $option->displayRegistration() }}</option>@endforeach
+            </x-input>
+        </div>
+        <div><x-input name="date" label="Day" type="date" :value="$date->toDateString()" :max="$today" /></div>
+        <div class="mb-3 d-flex gap-2">
+            <x-button type="submit" variant="secondary">Show</x-button>
+            <x-button variant="ghost" icon="chevron-left" :href="route('gps.history', [$vehicle, 'date' => $date->subDay()->toDateString()])" aria-label="Previous day" />
+            @unless ($isToday)
+                <x-button variant="ghost" icon="chevron-right" :href="route('gps.history', [$vehicle, 'date' => $date->addDay()->toDateString()])" aria-label="Next day" />
+            @endunless
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2"><x-stat label="Km driven" :value="$t['km']" :display="number_format($t['km'], 1)" icon="route" /></div>
+        <div class="col-6 col-md-4 col-xl-2"><x-stat label="Driving" :value="$t['moving']" :display="Track::duration($t['moving'])" icon="navigation" /></div>
+        <div class="col-6 col-md-4 col-xl-2"><x-stat label="Engine on, standing" :value="$t['idle']" :display="Track::duration($t['idle'])" icon="timer" /></div>
+        <div class="col-6 col-md-4 col-xl-2"><x-stat label="Top speed" :value="$t['max_speed']" :display="$t['max_speed'].' km/h'" icon="gauge" /></div>
+        <div class="col-6 col-md-4 col-xl-2"><x-stat :label="'Over '.$t['speed_limit'].' km/h'" :value="$t['overspeeds']" :display="$t['overspeeds'].' '.Str::plural('time', $t['overspeeds'])" tone="danger" icon="triangle-alert" /></div>
+        <div class="col-6 col-md-4 col-xl-2"><x-stat label="Km with no duty" :value="$t['km_no_duty']" :display="number_format($t['km_no_duty'], 1)" tone="warning" icon="circle-pause" /></div>
+    </div>
+
+    @if ($track['points'] === [])
+        <x-card>
+            <x-empty-state title="No positions saved for this day" icon="map-pin">
+                MOVO saves a position every minute while the GPS check runs. History starts from when the tracker was connected.
+            </x-empty-state>
+        </x-card>
+    @else
+        <x-card flush class="mb-4">
+            <div data-route-map="{{ json_encode($mapData) }}" style="height: 420px" class="rounded" role="region" aria-label="Map of the route. The same trips and stops are listed below."></div>
+        </x-card>
+
+        <x-card title="Trips and stops" flush class="mb-4">
+            @if ($timeline->isEmpty())
+                <p class="p-3 mb-0 text-body-secondary">No trips this day.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table mb-0 align-middle">
+                        <thead><tr><th scope="col">Time</th><th scope="col">What</th><th scope="col">Details</th><th scope="col">Place</th></tr></thead>
+                        <tbody>
+                            @foreach ($timeline as $row)
+                                <tr>
+                                    <td class="text-nowrap num">{{ $time($row['from']) }} – {{ $time($row['to']) }}</td>
+                                    @if ($row['kind'] === 'trip')
+                                        <td><x-status tone="success" icon="navigation">Drive</x-status></td>
+                                        <td>
+                                            <span class="num">{{ number_format($row['km'], 1) }} km · {{ Track::duration($row['minutes']) }} · top {{ $row['max_speed'] }} km/h</span>
+                                            <div class="small">@if ($row['duty'])Duty {{ $row['duty'] }}@else<span class="text-warning-emphasis">No duty running</span>@endif</div>
+                                        </td>
+                                        <td class="text-nowrap">From {!! $place($row['start']) !!} to {!! $place($row['end']) !!}</td>
+                                    @else
+                                        <td><x-status icon="square-parking">Stop</x-status></td>
+                                        <td>
+                                            <span class="num">{{ Track::duration($row['minutes']) }}</span>
+                                            @if ($row['idle_minutes'])<div class="small text-body-secondary">Engine on for {{ Track::duration($row['idle_minutes']) }}</div>@endif
+                                            @if ($row['no_data'])<div class="small text-body-secondary">Partly no data from the tracker</div>@endif
+                                        </td>
+                                        <td>{!! $place($row['place']) !!}</td>
+                                    @endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-card>
+
+        @if ($track['overspeeds'] !== [])
+            <x-card :title="'Over '.$t['speed_limit'].' km/h'" flush class="mb-4">
+                <div class="table-responsive">
+                    <table class="table mb-0 align-middle">
+                        <thead><tr><th scope="col">Time</th><th scope="col" class="text-end">Top speed</th><th scope="col" class="text-end">For about</th><th scope="col">Place</th></tr></thead>
+                        <tbody>
+                            @foreach ($track['overspeeds'] as $event)
+                                <tr>
+                                    <td class="num">{{ $time($event['from']) }}</td>
+                                    <td class="text-end num fw-semibold text-danger-emphasis">{{ $event['speed'] }} km/h</td>
+                                    <td class="text-end num">{{ Track::duration($event['minutes']) }}</td>
+                                    <td>{!! $place($event['place']) !!}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </x-card>
+        @endif
+    @endif
+
+    <p class="small text-body-secondary">
+        MOVO saves one position a minute, so the line joins those points and can cut corners; distance comes from the tracker's own counter.
+        Parked {{ Track::duration($t['parked']) }}@if ($t['no_data']) · no data for {{ Track::duration($t['no_data']) }}@endif.
+        Times in {{ Track::timezone() }}. Change the over-speed limit on Settings → GPS tracking.
+    </p>
+
+    @vite('resources/js/route-map.js')
+</x-layouts::app>

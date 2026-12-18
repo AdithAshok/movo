@@ -1,0 +1,2 @@
+# WAMP's Apache serves c:\wamp64\www; MOVO runs via `php artisan serve`, so Apache must never expose this folder (.env, storage).
+Require all denied

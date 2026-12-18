@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: movo_testing
+          MARIADB_USER: movo
+          MARIADB_PASSWORD: movo
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: movo
+      DB_PASSWORD: movo
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: intl, pdo_mysql, mbstring, zip, gd
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: backend/vendor
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - run: php artisan test
+
+  # Pushes to main go live once the tests pass. Skipped until the server is set up
+  # (deploy/provision.sh prints which secret and variables to add).
+  deploy:
+    needs: backend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-24.04
+    concurrency: deploy   # one deploy at a time; a newer push waits for the running one
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci && npm run build
+        working-directory: backend
+
+      - name: Upload and deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          HOST: movo@${{ vars.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh "$HOST" 'cd /var/www/movo/backend && [ -f vendor/autoload.php ] && php artisan down --retry=15 || true'
+          # The server keeps its own .env, uploads, logs, caches and vendor/; everything else matches main.
+          rsync -az --delete \
+            --exclude /.git --exclude /.github --exclude /.dev --exclude /.vscode \
+            --exclude /backend/.env --exclude /backend/storage --exclude /backend/vendor --exclude /backend/node_modules \
+            --exclude '/backend/bootstrap/cache/*.php' \
+            ./ "$HOST:/var/www/movo/"
+          ssh "$HOST" 'bash /var/www/movo/deploy/deploy.sh'
