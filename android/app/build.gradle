@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.wenzaholidays.movo'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.wenzaholidays.movo'
+        minSdk 23
+        targetSdk 35
+        // Bump both for every APK you hand out, or phones refuse to install it over the old one.
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // The same key must sign every APK: phones only accept an update signed like the installed app,
+    // and the site's .well-known/assetlinks.json names this key's fingerprint. CI writes it from secrets.
+    signingConfigs {
+        release {
+            storeFile file('../release.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('MOVO_KEYSTORE_PASSWORD')
+            keyAlias 'movo'
+            keyPassword System.getenv('MOVO_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

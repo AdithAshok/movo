@@ -20,6 +20,7 @@ GPS_HOST="gps.$DOMAIN"      # Traccar web UI (admin only, for now)
 TRACK_HOST="track.$DOMAIN"  # phones / head unit send OsmAnd positions here over HTTPS
 SECRETS=/root/movo-secrets.env
 APP_DIR=/var/www/movo       # the repo; deploys rsync into it, and the app is $APP_DIR/backend
+PUBLIC_IP=$(curl -4 -fsS --max-time 10 https://ifconfig.me || echo "<this server's public IP>")
 
 [ "$(id -u)" = 0 ] || { echo "Run as root: sudo DOMAIN=... EMAIL=... bash $0"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
@@ -316,7 +317,8 @@ cat <<DONE
 == Server ready ==
 MOVO (live after the first deploy from GitHub Actions):
 a. GitHub > Settings > Secrets and variables > Actions: secret DEPLOY_SSH_KEY (the private half of DEPLOY_KEY);
-   variables DEPLOY_HOST=${APP_HOST} and DEPLOY_KNOWN_HOSTS (the output of: ssh-keyscan ${APP_HOST}).
+   variables DEPLOY_HOST=${PUBLIC_IP} and DEPLOY_KNOWN_HOSTS (the output of: ssh-keyscan ${PUBLIC_IP}).
+   (The IP, not ${APP_HOST}: behind the Cloudflare proxy that name does not reach SSH.)
    Then push to main: CI tests, builds the assets and runs deploy/deploy.sh on this server.
 b. First account: sudo -u movo php ${APP_DIR}/backend/artisan movo:create-organization "Business name" owner@email "Owner name"
    It prints a link where the owner sets their password. (movo:organizations lists businesses; movo:suspend-organization pauses one.)

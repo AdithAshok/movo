@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.wenzaholidays.movo",
+    "sha256_cert_fingerprints": ["FD:2D:16:57:D2:5C:85:37:CE:A9:DF:74:E1:25:F6:FF:5D:38:B6:13:DC:01:D6:10:3F:81:6A:56:50:6E:79:69"]
+  }
+}]

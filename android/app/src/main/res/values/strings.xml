@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MOVO</string>
+    <!-- Must match backend/public/.well-known/assetlinks.json, or Android shows a browser address bar. -->
+    <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://app.wenzaholidays.com\"}}]</string>
+</resources>
