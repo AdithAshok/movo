@@ -8,6 +8,7 @@
         .'<a href="'.e(Track::mapUrl($fix)).'" target="_blank" rel="noopener">Map</a>';
     $mapData = [
         'points' => $track['points'],
+        'playback' => $track['playback'],
         'stops' => array_map(fn ($s) => ['lat' => $s['place']['lat'], 'lng' => $s['place']['lng'],
             'label' => 'Stopped '.$time($s['from']).' to '.$time($s['to']).' ('.Track::duration($s['minutes']).')'], $track['stops']),
         'overspeeds' => array_map(fn ($o) => ['lat' => $o['place']['lat'], 'lng' => $o['place']['lng'],
@@ -58,8 +59,22 @@
             </x-empty-state>
         </x-card>
     @else
-        <x-card flush class="mb-4">
-            <div data-route-map="{{ json_encode($mapData) }}" style="height: 420px" class="rounded" role="region" aria-label="Map of the route. The same trips and stops are listed below."></div>
+        <x-card flush class="mb-4" data-playback-box>
+            <div data-route-map="{{ json_encode($mapData) }}" style="height: min(60vh, 480px); min-height: 320px" class="rounded-top" role="region" aria-label="Map of the route. The same trips and stops are listed below."></div>
+            {{-- Playback: shown by route-map.js once the map is ready. --}}
+            <div class="playback" data-playback data-timezone="{{ Track::timezone() }}" hidden>
+                <button type="button" class="btn btn-primary" data-play aria-pressed="false"><x-icon name="play" /> <span data-label>Play</span></button>
+                <input type="range" min="0" max="1" step="any" value="0" data-scrub aria-label="Where in the day">
+                <label class="d-flex align-items-center gap-2 small">Speed
+                    <select class="form-select form-select-sm" data-rate style="width: auto">
+                        <option value="1">Slow</option>
+                        <option value="4" selected>Normal</option>
+                        <option value="12">Fast</option>
+                        <option value="40">Very fast</option>
+                    </select>
+                </label>
+                <output data-readout aria-live="off"></output>
+            </div>
         </x-card>
 
         <x-card title="Trips and stops" flush class="mb-4">

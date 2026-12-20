@@ -7,6 +7,10 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0B1230">
+@if (config('services.google_maps.browser_key'))
+    <meta name="google-maps-key" content="{{ config('services.google_maps.browser_key') }}">
+    <meta name="google-maps-map-id" content="{{ config('services.google_maps.map_id') }}">
+@endif
 {{-- Set theme and sidebar state before first paint (no flash). Same keys as resources/js/app.js. --}}
 <script>
     (() => {

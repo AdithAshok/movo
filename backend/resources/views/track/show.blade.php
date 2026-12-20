@@ -22,6 +22,16 @@
         @else
             <div data-share-refresh="{{ route('track.data', request()->route('token')) }}" data-state="{{ $state }}">
                 <h1 class="h2 mb-2">{{ $state === 'live' ? 'Your trip is on the way' : 'Your trip' }}</h1>
+                @php
+                    $accepted = $duty->status !== \App\Domain\Operations\Enums\DutyStatus::Assigned;
+                    $steps = [['Booked', true], ['Driver confirmed', $accepted || $state === 'live'], ['On the way', $state === 'live'], ['Trip ended', false]];
+                @endphp
+                <ol class="trip-steps mb-3" aria-label="Trip status">
+                    @foreach ($steps as $i => [$stepLabel, $done])
+                        @php $current = $done && ! ($steps[$i + 1][1] ?? false); @endphp
+                        <li @class(['done' => $done, 'current' => $current]) @if ($current) aria-current="step" @endif>{{ $stepLabel }}</li>
+                    @endforeach
+                </ol>
                 <p class="mb-3 d-flex flex-wrap align-items-center gap-2" data-share-summary aria-live="polite">@include('track._summary')</p>
 
                 @if ($state === 'live')

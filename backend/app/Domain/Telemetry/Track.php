@@ -79,6 +79,8 @@ final class Track
 
         return [
             'points' => array_map(fn ($f) => [$f['lat'], $f['lng']], $chain),
+            // For playback: [unix time, lat, lng, km/h, ignition] per fix.
+            'playback' => array_map(fn ($f) => [$f['t'], $f['lat'], $f['lng'], $f['speed'], $f['ign']], $chain),
             'trips' => $trips,
             'stops' => $stops,
             'overspeeds' => $overspeeds,

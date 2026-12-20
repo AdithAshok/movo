@@ -193,16 +193,39 @@ $tabbar-height: 64px;
 // and the chosen vehicle sits in a panel at the bottom that swipes up into the full list.
 [x-cloak] { display: none !important; }
 .fleet-map { height: min(60vh, 420px); min-height: 280px; }
-.leaflet-tooltip.map-pill {
+.map-vehicle-label {
   padding: 4px 8px;
-  border: 0;
   border-radius: 8px;
   background: #0B1230;
   color: #fff;
   font: 600 .75rem/1.4 $font-family-sans-serif;
+  white-space: nowrap;
   box-shadow: 0 2px 6px rgb(16 24 40 / .3);
-  &::before { border-top-color: #0B1230; }
 }
+// Markers (maps.js). Google anchors a marker at its bottom centre, Leaflet at its top left: both put the point
+// at the arrow's or dot's centre.
+.map-vehicle { display: flex; flex-direction: column; align-items: center; gap: 4px; transform: translateY(13px); }
+.map-vehicle-arrow { width: 26px; height: 26px; filter: drop-shadow(0 2px 3px rgb(16 24 40 / .35)); transition: transform .2s linear; }
+.map-dot { position: relative; border: 3px solid; border-radius: 50%; box-sizing: border-box; transform: translateY(50%); }
+.map-dot-label { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); }
+.leaflet-marker-icon .map-vehicle { transform: translate(-50%, calc(-100% + 13px)); }
+.leaflet-marker-icon .map-dot { transform: translate(-50%, -50%); }
+.map-control {
+  margin: 10px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 2px;
+  background: #fff;
+  color: #444;
+  font: 500 .875rem/1 $font-family-sans-serif;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .3);
+  &[aria-pressed="true"] { color: #1A73E8; font-weight: 600; }
+}
+// Playback under the route map.
+.playback { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; border-top: 1px solid var(--movo-border); }
+.playback input[type="range"] { flex: 1 1 200px; accent-color: var(--movo-primary); }
+.playback [data-readout] { flex-basis: 100%; font-size: .875rem; color: var(--movo-text-2); font-variant-numeric: tabular-nums; }
 @include media-breakpoint-down(lg) {
   .app-main:has(.live-map-canvas) .app-header,
   .live-map-header { display: none; }
@@ -468,3 +491,22 @@ a.m-tile:hover { text-decoration: none; filter: brightness(.97); }
   &:has(input:focus-visible) { outline: 2px solid var(--movo-primary); outline-offset: 2px; }
 }
 .m-big { height: 56px; border-radius: 14px; font-size: 1.0625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+// Passenger page: where the trip is, as steps.
+.trip-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  li {
+    flex: 1;
+    padding-top: 10px;
+    border-top: 4px solid var(--movo-border);
+    font-size: .75rem;
+    color: var(--movo-text-3);
+    &.done { border-color: var(--movo-primary); color: var(--movo-text-2); }
+    &.current { color: var(--movo-text); font-weight: 600; }
+  }
+}

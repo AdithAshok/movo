@@ -38,6 +38,9 @@ return [
     // Trip planner: Places API (New) and Routes API. Server-side only, never sent to the browser.
     'google_maps' => [
         'key' => env('GOOGLE_MAPS_KEY'),
+        // Maps in the browser (Maps JavaScript API): a separate key, restricted to the app's web address. Public by design.
+        'browser_key' => env('GOOGLE_MAPS_BROWSER_KEY'),
+        'map_id' => env('GOOGLE_MAPS_MAP_ID'),
     ],
 
     // MOVO AI (Claude). Without a key the AI page explains how to add one and calls nobody.
