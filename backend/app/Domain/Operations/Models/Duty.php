@@ -37,6 +37,12 @@ class Duty extends Model
 
     protected $fillable = ['number', 'booking_id', 'vehicle_id', 'driver_id', 'driver_pay_minor', 'status', 'planned_start_at', 'planned_end_at', 'notes', 'assigned_by'];
 
+    /** @var list<string> the phone's code is a credential: never in arrays or the change history */
+    protected $hidden = ['phone_token_hash'];
+
+    /** @var list<string> */
+    public array $auditExclude = ['phone_token_hash'];
+
     /** @return array<string, string|class-string> */
     protected function casts(): array
     {

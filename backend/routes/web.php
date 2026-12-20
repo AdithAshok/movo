@@ -27,6 +27,7 @@ use App\Domain\Reports\Http\ProfitController;
 use App\Domain\Reports\Http\StatementController;
 use App\Domain\Telemetry\Http\GpsHistoryController;
 use App\Domain\Telemetry\Http\GpsSettingsController;
+use App\Domain\Telemetry\Http\PhonePositionController;
 use App\Domain\Telemetry\Http\PlaceController;
 use App\Domain\Telemetry\Http\PlanController;
 use App\Domain\Telemetry\Http\TripShareController;
@@ -42,6 +43,9 @@ use Illuminate\Support\Facades\Route;
 // Invitation links work signed in or not; the link token is the credential.
 Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 Route::post('/invitations/{token}', [InvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitations.accept');
+
+// The MOVO Android app sends the driver's phone positions during a duty; the duty's code is the credential.
+Route::post('/api/phone/positions', [PhonePositionController::class, 'store'])->middleware('throttle:120,1')->name('phone.positions');
 
 // Live trip links for passengers: no sign-in, the link token is the credential.
 Route::middleware('throttle:60,1')->group(function () {
@@ -71,6 +75,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::post('my/duties/{duty}/end', [MyDutyController::class, 'end'])->name('my.duties.end');
     Route::post('my/duties/{duty}/expenses', [MyDutyController::class, 'expense'])->name('my.duties.expenses');
     Route::post('my/duties/{duty}/share', [MyDutyController::class, 'share'])->name('my.duties.share');
+    Route::post('my/duties/{duty}/phone', [MyDutyController::class, 'phone'])->name('my.duties.phone');
+    // Consent to share the phone's location on duty: read the notice, agree, or withdraw.
+    Route::get('my/location', [MyDutyController::class, 'location'])->name('my.location');
+    Route::post('my/location', [MyDutyController::class, 'consent'])->name('my.location.consent');
+    Route::delete('my/location', [MyDutyController::class, 'withdraw'])->name('my.location.withdraw');
     Route::post('my/duties/{duty}/share/off', [MyDutyController::class, 'unshare'])->name('my.duties.unshare');
 
     Route::get('/account/security', function (CurrentOrganization $current) {

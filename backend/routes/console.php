@@ -8,6 +8,7 @@ use App\Domain\Maintenance\Maintenance;
 use App\Domain\Telemetry\Gps;
 use App\Domain\Telemetry\Models\GpsDay;
 use App\Domain\Telemetry\Models\GpsTracker;
+use App\Domain\Telemetry\Models\PhonePosition;
 use App\Domain\Telemetry\Models\VehiclePosition;
 use App\Domain\Telemetry\Track;
 use App\Domain\Tenancy\CurrentOrganization;
@@ -89,6 +90,8 @@ Artisan::command('movo:prune-gps', function () {
             return $old->delete();
         });
     });
+    // The drivers' phone positions: kept as long as the notice says (gps.retention_days), then gone.
+    $deleted += PhonePosition::withoutGlobalScope('organization')->where('fixed_at', '<', now()->subDays((int) config('gps.retention_days')))->delete();
     $this->info("Old positions deleted: {$deleted}");
 })->purpose('Delete GPS positions past the retention period, keeping their day totals');
 

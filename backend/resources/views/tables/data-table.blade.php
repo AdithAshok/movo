@@ -8,6 +8,7 @@
 <div x-data="{
         key: 'movo-cols-{{ $tableKey }}',
         hidden: @js($defaultHidden),
+        filtersOpen: @js($isFiltered),
         init() { try { const saved = JSON.parse(localStorage.getItem(this.key)); if (Array.isArray(saved)) this.hidden = saved; } catch (e) {} },
         toggle(col) {
             this.hidden = this.hidden.includes(col) ? this.hidden.filter(c => c !== col) : [...this.hidden, col];
@@ -15,9 +16,9 @@
         },
         shown(col) { return ! this.hidden.includes(col); },
     }">
-    <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-end gap-2 mb-3 dt-bar">
         @if ($hasSearch)
-            <div class="flex-grow-1" style="min-width: 220px; max-width: 360px">
+            <div class="flex-grow-1 dt-search" style="min-width: 180px; max-width: 360px">
                 <label for="{{ $tableKey }}-search" class="visually-hidden">Search</label>
                 <div class="input-group">
                     <span class="input-group-text" aria-hidden="true"><x-icon name="search" /></span>
@@ -26,6 +27,13 @@
             </div>
         @endif
 
+        {{-- Phones: filters fold away behind a button; the search stays. --}}
+        @if ($filterDefinitions !== [])
+            <button type="button" class="btn btn-secondary d-md-none" @click="filtersOpen = ! filtersOpen" :aria-expanded="filtersOpen" aria-controls="{{ $tableKey }}-filters">
+                <x-icon name="sliders-horizontal" /> Filters @if ($isFiltered)<span class="badge rounded-pill text-bg-primary">On</span>@endif
+            </button>
+        @endif
+        <div id="{{ $tableKey }}-filters" class="dt-filters d-flex flex-wrap align-items-end gap-2" :class="{ 'is-open': filtersOpen }">
         @foreach ($filterDefinitions as $filter)
             <div>
                 <label for="{{ $tableKey }}-filter-{{ $filter->key }}" class="form-label small mb-1">{{ $filter->label }}</label>
@@ -41,8 +49,10 @@
         @if ($isFiltered)
             <x-button variant="ghost" wire:click="clearFilters">Clear</x-button>
         @endif
+        </div>
 
-        <div class="ms-auto d-flex gap-2">
+        {{-- Choosing columns and exporting are desk work: not on phones, where rows are cards. --}}
+        <div class="ms-auto d-none d-md-flex gap-2">
             <div class="dropdown" wire:ignore>
                 <x-button variant="secondary" icon="columns-3" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Columns</x-button>
                 <div class="dropdown-menu dropdown-menu-end p-2" style="min-width: 220px">

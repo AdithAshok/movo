@@ -30,6 +30,7 @@
     @if ($errors->has('duty'))<div class="alert alert-danger" role="alert">{{ $errors->first('duty') }}</div>@endif
     @foreach (\App\Domain\Telemetry\Insights::advice($duty) as $advice)<div class="alert alert-warning fs-5" role="status"><x-icon name="triangle-alert" /> {{ $advice }}</div>@endforeach
 
+    @if ($status === DutyStatus::InProgress)@include('my._sharing')@endif
     @include('my._trip')
 
     @if ($status === DutyStatus::Assigned)

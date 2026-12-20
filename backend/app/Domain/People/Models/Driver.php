@@ -30,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $joining_date
  * @property Carbon|null $archived_at
  * @property string|null $operator_name another tour operator's driver when set
+ * @property string|null $location_notice the phone-location notice version agreed to
+ * @property Carbon|null $location_consent_at
  */
 #[UseFactory(DriverFactory::class)]
 class Driver extends Model
@@ -55,6 +57,7 @@ class Driver extends Model
             'date_of_birth' => 'date',
             'joining_date' => 'date',
             'archived_at' => 'datetime',
+            'location_consent_at' => 'datetime',
         ];
     }
 

@@ -129,6 +129,16 @@ document.querySelectorAll('[data-fleet-map]').forEach(async (el) => {
     const source = document.querySelector(el.dataset.fleetMap);
     const phone = matchMedia('(max-width: 991.98px)').matches;
     const map = await createMap(el, { greedy: phone, compact: phone });
+    // Phone chips "Traffic" and "Satellite" (Google maps only; the free map has neither).
+    document.querySelectorAll('[data-map-layer]').forEach((chip) => {
+        if (!map.traffic) { chip.hidden = true; return; }
+        chip.addEventListener('click', () => {
+            const on = chip.getAttribute('aria-pressed') !== 'true';
+            chip.setAttribute('aria-pressed', String(on));
+            chip.classList.toggle('active', on);
+            map[chip.dataset.mapLayer](on);
+        });
+    });
     const tone = (name) => color(name === 'neutral' ? '--bs-secondary' : `--bs-${name}`, '#6B7280');
     let drawn = [];
     let fitted = false;

@@ -48,16 +48,15 @@ async function googleMap(node, options) {
     await loadGoogle(meta('google-maps-key'));
     const { Map, Polyline, Circle, TrafficLayer } = google.maps;
     const { AdvancedMarkerElement } = google.maps.marker;
-    // Full-screen phone maps have the search box on top: their buttons go to the right-hand side.
-    const side = options.compact ? google.maps.ControlPosition.RIGHT_CENTER : null;
     const map = new Map(node, {
         mapId: meta('google-maps-map-id') || 'DEMO_MAP_ID',
         center: { lat: 22, lng: 79 },
         zoom: 4,
         colorScheme: dark() ? 'DARK' : 'LIGHT',
         gestureHandling: options.greedy ? 'greedy' : 'cooperative',
-        mapTypeControl: true,
-        mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'], ...(side ? { position: side, style: google.maps.MapTypeControlStyle.DROPDOWN_MENU } : {}) },
+        // Full-screen phone maps keep the map clear: Traffic and Satellite are chips on the page instead (traffic(), satellite()).
+        mapTypeControl: !options.compact,
+        mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'] },
         streetViewControl: !options.compact,
         fullscreenControl: !options.compact,
         zoomControl: !options.compact,
@@ -66,15 +65,17 @@ async function googleMap(node, options) {
 
     // Traffic on and off, like in Google Maps.
     const traffic = new TrafficLayer();
-    const button = el('button', 'map-control', 'Traffic');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => {
-        const on = button.getAttribute('aria-pressed') !== 'true';
-        traffic.setMap(on ? map : null);
-        button.setAttribute('aria-pressed', String(on));
-    });
-    map.controls[side ?? google.maps.ControlPosition.TOP_RIGHT].push(button);
+    if (!options.compact) {
+        const button = el('button', 'map-control', 'Traffic');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => {
+            const on = button.getAttribute('aria-pressed') !== 'true';
+            traffic.setMap(on ? map : null);
+            button.setAttribute('aria-pressed', String(on));
+        });
+        map.controls[google.maps.ControlPosition.TOP_RIGHT].push(button);
+    }
 
     const ll = ([lat, lng]) => ({ lat: Number(lat), lng: Number(lng) });
     const marker = (latLng, content, title, z = 1) => new AdvancedMarkerElement({ map, position: ll(latLng), content, title: title ?? '', zIndex: z });
@@ -89,6 +90,8 @@ async function googleMap(node, options) {
             google.maps.event.addListenerOnce(map, 'idle', () => map.getZoom() > maxZoom && map.setZoom(maxZoom));
         },
         view(latLng, zoom) { map.setCenter(ll(latLng)); map.setZoom(zoom); },
+        traffic(on) { traffic.setMap(on ? map : null); },
+        satellite(on) { map.setMapTypeId(on ? 'hybrid' : 'roadmap'); },
         panBy(x, y) { map.panBy(x, y); },
         panTo(latLng) { map.panTo(ll(latLng)); },
         shows(latLng) { return map.getBounds()?.contains(ll(latLng)) ?? true; },

@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['organization' => SetCurrentOrganization::class]);
+        // The Android app is not a browser form: it proves itself with the duty's code instead.
+        $middleware->validateCsrfTokens(except: ['api/phone/positions']);
         // Resolve the organisation before route model binding loads tenant models.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetCurrentOrganization::class);
         $middleware->prependToPriorityList(before: SetCurrentOrganization::class, prepend: EnsureEmailIsVerified::class);

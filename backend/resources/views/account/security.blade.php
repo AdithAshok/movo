@@ -5,6 +5,13 @@
 @endphp
 
 <x-layouts::app title="Account & security">
+    @php $myDriver = \App\Domain\People\Models\Driver::where('user_id', auth()->id())->whereNull('archived_at')->first(); @endphp
+    @if ($myDriver)
+        <a href="{{ route('my.location') }}" class="m-card mb-4 flex-row align-items-center justify-content-between">
+            <span><span class="d-block fw-bold">Location sharing on duty</span><span class="m-sub d-block mt-0">What is shared, and how to stop it</span></span>
+            @if (\App\Domain\Telemetry\PhoneTracking::hasConsent($myDriver))<span class="m-pill bg-success-subtle text-success-emphasis">On</span>@else<span class="m-pill bg-body-tertiary text-body-secondary">Off</span>@endif
+        </a>
+    @endif
     <x-page-header title="Account & security">
         <x-slot:description>{{ $user->name }} · {{ $user->email ?? $user->phone }}</x-slot:description>
     </x-page-header>

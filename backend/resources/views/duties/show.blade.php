@@ -52,6 +52,11 @@
                     <dt class="col-sm-4 fw-medium text-body-secondary">Planned</dt><dd class="col-sm-8">{{ $at($duty->planned_start_at) }} – {{ $at($duty->planned_end_at) }}</dd>
                     <dt class="col-sm-4 fw-medium text-body-secondary">Vehicle</dt><dd class="col-sm-8"><a href="{{ route('vehicles.show', $duty->vehicle) }}">{{ $duty->vehicle->displayRegistration() }}</a> · {{ $duty->vehicle->title() }}</dd>
                     <dt class="col-sm-4 fw-medium text-body-secondary">Driver</dt><dd class="col-sm-8"><a href="{{ route('drivers.show', $duty->driver) }}">{{ $duty->driver->name }}</a>@if ($duty->driver->isOutside()) <span class="text-body-secondary">(from {{ $duty->driver->operator_name }})</span>@endif · {{ Phone::display($duty->driver->phone) }}@if ($duty->driver->phone)<div class="d-flex flex-wrap gap-2 mt-1"><x-contact-buttons :phone="$duty->driver->phone" who="driver" /></div>@endif</dd>
+                    @if ($status === DutyStatus::InProgress)
+                        @php $phoneFix = \App\Domain\Telemetry\PhoneTracking::lastFor($duty); @endphp
+                        <dt class="col-sm-4 fw-medium text-body-secondary">Driver's phone</dt>
+                        <dd class="col-sm-8">@if ($phoneFix && $phoneFix->fixed_at->gt(now()->subSeconds(\App\Domain\Telemetry\PhoneTracking::FRESH_SECONDS)))<x-status tone="success" icon="radio">Sharing location</x-status> <span class="small text-body-secondary">sent {{ $phoneFix->fixed_at->diffForHumans() }} · ±{{ $phoneFix->accuracy_m }} m</span>@else<x-status icon="radio">Sharing off</x-status>@if ($phoneFix) <span class="small text-body-secondary">last {{ $phoneFix->fixed_at->diffForHumans() }}</span>@endif @endif</dd>
+                    @endif
                     <dt class="col-sm-4 fw-medium text-body-secondary">Driver pay</dt>
                     <dd class="col-sm-8 mb-0">
                         {{ $duty->driver_pay_minor !== null ? \App\Support\Money::format($duty->driver_pay_minor) : 'Not set' }}

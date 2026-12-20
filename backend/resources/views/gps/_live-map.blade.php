@@ -40,6 +40,13 @@
                     @foreach ($chips as $key => [$chipLabel, $count])
                         <button type="button" wire:click="$set('show', '{{ $key }}')" @class(['map-chip', 'active' => $show === $key]) aria-pressed="{{ $show === $key ? 'true' : 'false' }}">{{ $chipLabel }} {{ $count }}</button>
                     @endforeach
+                    @if (config('services.google_maps.browser_key'))
+                        {{-- Map layers: kept by the map script, so Livewire leaves them alone. --}}
+                        <span wire:ignore class="d-contents">
+                            <button type="button" class="map-chip" data-map-layer="traffic" aria-pressed="false"><x-icon name="traffic-cone" size="16" /> Traffic</button>
+                            <button type="button" class="map-chip" data-map-layer="satellite" aria-pressed="false"><x-icon name="satellite" size="16" /> Satellite</button>
+                        </span>
+                    @endif
                 </div>
             </div>
 
@@ -62,10 +69,18 @@
                             @if ($duty)<p class="small text-body-secondary mb-0 text-truncate">{{ $duty->driver->name }} · {{ $duty->booking ? Str::afterLast($duty->booking->number, '/').' '.$duty->booking->route() : $duty->number }}</p>@endif
                         </div>
                     </div>
-                    @if ($position || $current->gpsTracker->last_error)
+                    @php
+                        $phone = $phones->get($current->id);
+                        $tracker = $trackers->get($current->id);
+                    @endphp
+                    @if ($phone || $tracker || $current->gpsTracker?->last_error || $duty)
                         <div class="d-flex flex-wrap gap-2">
-                            @if ($position)<span class="map-tag">Tracker · {{ $position->fixed_at->diffForHumans(short: true) }}</span>@endif
-                            @if ($current->gpsTracker->last_error)<span class="map-tag text-danger-emphasis">Last check failed</span>@endif
+                            @if ($phone)<span class="map-tag bg-primary-subtle text-primary-emphasis">Phone ±{{ $phone->accuracy_m }} m · {{ $phone->fixed_at->diffForHumans(short: true) }}</span>
+                            @elseif ($duty)<span class="map-tag">Phone sharing off</span>@endif
+                            @if ($tracker)<span class="map-tag">Tracker · {{ $tracker->fixed_at->diffForHumans(short: true) }}</span>@endif
+                            @if (\App\Domain\Telemetry\PhoneTracking::apart($phone, $tracker))<span class="map-tag bg-warning-subtle text-warning-emphasis">Phone not in the vehicle?</span>
+                            @elseif ($phone && $tracker && $tracker->fixed_at->gt(now()->subMinutes(5)))<span class="map-tag bg-success-subtle text-success-emphasis">Phone in the vehicle</span>@endif
+                            @if ($current->gpsTracker?->last_error)<span class="map-tag text-danger-emphasis">Last check failed</span>@endif
                         </div>
                     @endif
                     <div class="map-actions">
@@ -136,16 +151,23 @@
                             <dl class="row mb-0">
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Last position</dt><dd class="col-sm-8">{{ $when($position) }}</dd>
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Speed</dt><dd class="col-sm-8 num">{{ $position->speed_kmh }} km/h</dd>
+                                @if ($duty)
+                                    @php $phone = $phones->get($current->id); @endphp
+                                    <dt class="col-sm-4 fw-medium text-body-secondary">Driver's phone</dt>
+                                    <dd class="col-sm-8">{{ $phone ? 'Sharing · ±'.$phone->accuracy_m.' m · '.$phone->fixed_at->diffForHumans() : 'Sharing off' }}
+                                        @if (\App\Domain\Telemetry\PhoneTracking::apart($phone, $trackers->get($current->id)))<x-status tone="warning" icon="triangle-alert">More than {{ \App\Domain\Telemetry\PhoneTracking::APART_METRES }} m from the tracker: phone not in the vehicle?</x-status>@endif
+                                    </dd>
+                                @endif
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Ignition</dt><dd class="col-sm-8">{{ $position->ignition === null ? 'Not reported' : ($position->ignition ? 'On' : 'Off') }}</dd>
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Place</dt>
                                 <dd class="col-sm-8"><span class="num">{{ $position->latitude }}, {{ $position->longitude }}</span> · <a href="{{ Gps::mapUrl($position) }}" target="_blank" rel="noopener">Open in Google Maps</a></dd>
                                 @foreach ($position->extra ?? [] as $key => $reading)
                                     <dt class="col-sm-4 fw-medium text-body-secondary">{{ Str::headline($key) }}</dt><dd class="col-sm-8 num">{{ is_bool($reading) ? ($reading ? 'Yes' : 'No') : $reading }}</dd>
                                 @endforeach
-                                <dt class="col-sm-4 fw-medium text-body-secondary">Tracker</dt><dd class="col-sm-8 mb-0">{{ $current->gpsTracker->providerLabel() }}@if ($current->gpsTracker->last_error)<div class="small text-danger-emphasis">Last check failed: {{ $current->gpsTracker->last_error }}</div>@endif</dd>
+                                <dt class="col-sm-4 fw-medium text-body-secondary">Tracker</dt><dd class="col-sm-8 mb-0">{{ $current->gpsTracker?->providerLabel() ?? 'None: the driver\'s phone' }}@if ($current->gpsTracker?->last_error)<div class="small text-danger-emphasis">Last check failed: {{ $current->gpsTracker->last_error }}</div>@endif</dd>
                             </dl>
                         @else
-                            <p class="text-body-secondary mb-0">No position yet.@if ($current->gpsTracker->last_error) {{ $current->gpsTracker->last_error }}@endif</p>
+                            <p class="text-body-secondary mb-0">No position yet.@if ($current->gpsTracker?->last_error) {{ $current->gpsTracker->last_error }}@endif</p>
                         @endif
                     </x-card>
                 @endif

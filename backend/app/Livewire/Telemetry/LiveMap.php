@@ -8,6 +8,7 @@ use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Gps;
 use App\Domain\Telemetry\Models\Place;
 use App\Domain\Telemetry\Models\VehiclePosition;
+use App\Domain\Telemetry\PhoneTracking;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
@@ -31,9 +32,23 @@ class LiveMap extends Component
         // shortcut: polls the vendor inside the page request (throttled to once a minute); move to the queue when an organisation has many trackers.
         Gps::poll();
 
+        // Vehicles with a tracker, and any whose driver's phone is sharing right now (a vehicle needs no tracker for that).
+        $phones = PhoneTracking::latest(Vehicle::whereNull('archived_at')->pluck('id')->all());
         $vehicles = Vehicle::with('gpsTracker')->whereNull('archived_at')
-            ->whereHas('gpsTracker', fn ($q) => $q->where('is_active', true))->orderBy('registration_no')->get();
-        $positions = Gps::latest($vehicles->modelKeys());
+            ->where(fn ($q) => $q->whereHas('gpsTracker', fn ($t) => $t->where('is_active', true))->orWhereIn('id', $phones->keys()))
+            ->orderBy('registration_no')->get();
+        $trackers = Gps::latest($vehicles->modelKeys());
+        // Where each vehicle is: the phone's fix when it is newer than the tracker's (it comes every few seconds).
+        $positions = $vehicles->mapWithKeys(function (Vehicle $v) use ($trackers, $phones) {
+            $tracker = $trackers->get($v->id);
+            $phone = $phones->get($v->id);
+            $best = $phone && (! $tracker || $phone->fixed_at->gt($tracker->fixed_at))
+                ? new VehiclePosition(['vehicle_id' => $v->id, 'fixed_at' => $phone->fixed_at, 'latitude' => $phone->latitude, 'longitude' => $phone->longitude,
+                    'speed_kmh' => $phone->speed_kmh ?? 0, 'heading' => $phone->heading, 'ignition' => $tracker?->ignition])
+                : $tracker;
+
+            return $best ? [$v->id => $best] : [];
+        });
         // Running duties: the driver's name, and the Call and Share buttons.
         $duties = Duty::with(['driver', 'booking.stops'])->whereIn('vehicle_id', $vehicles->modelKeys())
             ->where('status', DutyStatus::InProgress)->get()->keyBy('vehicle_id');
@@ -50,6 +65,8 @@ class LiveMap extends Component
             'shown' => $shown,
             'counts' => $counts,
             'positions' => $positions,
+            'trackers' => $trackers,
+            'phones' => $phones,
             'current' => $current,
             'duties' => $duties,
             'duty' => $current ? $duties->get($current->id) : null,

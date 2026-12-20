@@ -12,6 +12,7 @@ use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\DutyInspection;
 use App\Domain\People\Models\Driver;
+use App\Domain\Telemetry\PhoneTracking;
 use App\Domain\Telemetry\TripShares;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Support\Images;
@@ -150,6 +151,52 @@ class MyDutyController
             'vehicle_id' => $duty->vehicle_id, 'duty_id' => $duty->id, 'driver_id' => $duty->driver_id], $request->file('receipt'), $request->user());
 
         return to_route('my.duties.show', $duty)->with('status', 'Expense sent to the office for approval.');
+    }
+
+    /** The notice about sharing the phone's location on duty, with Agree or Withdraw. */
+    public function location(Request $request): View
+    {
+        $driver = $this->driver($request);
+
+        return view('my.location', ['driver' => $driver, 'agreed' => PhoneTracking::hasConsent($driver),
+            'duty' => $request->integer('duty') ? Duty::where('driver_id', $driver->id)->find($request->integer('duty')) : null]);
+    }
+
+    public function consent(Request $request): RedirectResponse
+    {
+        $driver = $this->driver($request);
+        PhoneTracking::consent($driver);
+        $duty = $request->integer('duty') ? Duty::where('driver_id', $driver->id)->find($request->integer('duty')) : null;
+
+        return ($duty ? to_route('my.duties.show', $duty) : to_route('my.location'))
+            ->with('status', 'Thank you. Your location is shared only while you are on duty.');
+    }
+
+    public function withdraw(Request $request): RedirectResponse
+    {
+        PhoneTracking::withdraw($this->driver($request));
+
+        return to_route('my.location')->with('status', 'Location sharing is off. The office sees "Phone sharing off"; nothing else changes.');
+    }
+
+    /**
+     * A new code for this duty, handed to the MOVO app on this phone with an Android link (intent). The app asks
+     * for location permission and runs until the duty ends.
+     */
+    public function phone(Request $request, Duty $duty): RedirectResponse
+    {
+        $this->ensureOwn($request, $duty);
+        $driver = $this->driver($request);
+        if (! PhoneTracking::hasConsent($driver)) {
+            return to_route('my.location', ['duty' => $duty->id]);
+        }
+        if ($duty->status !== DutyStatus::InProgress) {
+            throw ValidationException::withMessages(['duty' => 'Location sharing starts with the duty.']);
+        }
+        $query = http_build_query(['code' => PhoneTracking::newCode($duty), 'duty' => $duty->number, 'url' => route('phone.positions')]);
+        $fallback = rawurlencode(route('my.location', ['app' => 'old']));
+
+        return to_route('my.duties.show', $duty)->with('phone_link', "intent://share?{$query}#Intent;scheme=movo;package=com.wenzaholidays.movo;S.browser_fallback_url={$fallback};end");
     }
 
     /** A live location link for the passengers of the driver's own duty. */

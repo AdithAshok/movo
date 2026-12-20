@@ -192,6 +192,7 @@ $tabbar-height: 64px;
 // Live map: on phones the map fills the screen (no top bar), search and filters float on it,
 // and the chosen vehicle sits in a panel at the bottom that swipes up into the full list.
 [x-cloak] { display: none !important; }
+.d-contents { display: contents; }
 .fleet-map { height: min(60vh, 420px); min-height: 280px; }
 .map-vehicle-label {
   padding: 4px 8px;
@@ -508,5 +509,26 @@ a.m-tile:hover { text-decoration: none; filter: brightness(.97); }
     color: var(--movo-text-3);
     &.done { border-color: var(--movo-primary); color: var(--movo-text-2); }
     &.current { color: var(--movo-text); font-weight: 600; }
+  }
+}
+
+// "Sharing your location": a green dot that pulses (still for people who turn motion off).
+.sharing-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: sharing-pulse 2s infinite; }
+@keyframes sharing-pulse { 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .sharing-dot { animation: none; } }
+
+// List pages on phones: search and a Filters button on one line, filters folded away, compact page title.
+@include media-breakpoint-down(md) {
+  .dt-bar { flex-wrap: nowrap !important; align-items: stretch !important; }
+  .dt-bar .dt-search { max-width: none !important; min-width: 0 !important; }
+  .dt-filters { display: none !important; }
+  .dt-filters.is-open { display: flex !important; order: 10; flex-basis: 100%; }
+  .dt-bar:has(.dt-filters.is-open) { flex-wrap: wrap !important; }
+  .page-header { flex-wrap: nowrap; align-items: center; margin-bottom: 1rem; }
+  .page-header h1 { font-size: 1.5rem; }
+  .page-header .btn { padding: .4rem .75rem; font-size: .875rem; white-space: nowrap; }
+  .table-cards {
+    td { font-size: .875rem; }
+    td:first-child { padding-left: 0 !important; font-size: 1rem; }
   }
 }
