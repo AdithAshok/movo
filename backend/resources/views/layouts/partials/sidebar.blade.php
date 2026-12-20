@@ -4,6 +4,10 @@
         <li class="nav-item"><x-nav-link route="dashboard" icon="layout-dashboard">{{ auth()->user()?->can('dashboard.view') ? 'Dashboard' : 'Home' }}</x-nav-link></li>
         {{-- Everyone, drivers included, can send a trip enquiry. --}}
         <li class="nav-item"><x-nav-link route="bookings.create" icon="circle-plus">New enquiry</x-nav-link></li>
+        {{-- Anyone linked to a driver record, an owner who also drives included. --}}
+        @if (auth()->check() && \App\Domain\People\Models\Driver::where('user_id', auth()->id())->whereNull('archived_at')->exists())
+            <li class="nav-item"><x-nav-link route="my.duties" active="my.*" icon="navigation">My duties</x-nav-link></li>
+        @endif
         @can('ai.use')<li class="nav-item"><x-nav-link route="ai.index" icon="sparkles">MOVO AI</x-nav-link></li>@endcan
     </ul>
 

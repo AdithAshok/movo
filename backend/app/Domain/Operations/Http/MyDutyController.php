@@ -138,7 +138,10 @@ class MyDutyController
     public function expense(Request $request, Duty $duty): RedirectResponse
     {
         $this->ensureOwn($request, $duty);
-        if (! in_array($duty->status, [DutyStatus::InProgress, DutyStatus::Completed], true)) {
+        if ($duty->status === DutyStatus::Completed) {
+            throw ValidationException::withMessages(['duty' => 'This trip has ended. Ask the office to add the expense.']);
+        }
+        if ($duty->status !== DutyStatus::InProgress) {
             throw ValidationException::withMessages(['duty' => 'Add expenses once the duty has started.']);
         }
         $data = $request->validate(Expenses::rules(), Expenses::messages());

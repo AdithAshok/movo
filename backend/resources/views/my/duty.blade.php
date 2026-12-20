@@ -89,7 +89,7 @@
     <div class="mt-4">@include('gps._share', ['storeRoute' => 'my.duties.share', 'offRoute' => 'my.duties.unshare'])</div>
 
     @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
-        <h2 class="h4 mt-4">Expenses</h2>
+        <h2 class="m-h2 mt-4">Expenses</h2>
         @if ($duty->expenses->isNotEmpty())
             <ul class="list-group mb-3">
                 @foreach ($duty->expenses as $expense)
@@ -103,7 +103,10 @@
                 @endforeach
             </ul>
         @endif
-        <details class="card" id="add-expense" @if (request('add') === 'expense' || $errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt'])) open @endif>
+        @if ($status === DutyStatus::Completed)
+            <p class="m-free">This trip has ended. Anything to change or add now goes through the office.</p>
+        @else
+        <details class="card" id="add-expense" @if (request('add') === 'expense' || $errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt', 'receipt.*'])) open @endif>
             <summary class="card-body fw-medium">Add an expense (toll, fuel, parking…)</summary>
             <div class="card-body pt-0">
                 <form method="POST" action="{{ route('my.duties.expenses', $duty) }}" enctype="multipart/form-data" novalidate>
@@ -126,11 +129,14 @@
                             </div>
                         @endforeach
                     </fieldset>
-                    <x-input name="receipt" label="Photo of the bill" type="file" accept="image/*" capture="environment" help="Skip if there is no bill." />
+                    {{-- No capture attribute: Android then offers the camera and the gallery. --}}
+                    <x-input name="receipt[]" id="receipt" label="Photos of the bill" type="file" accept="image/*,application/pdf" multiple
+                        :error="$errors->first('receipt') ?: $errors->first('receipt.*')" help="Take photos or choose from the gallery. Up to 5. Skip if there is no bill." />
                     <x-input name="description" label="Note" help="e.g. Walayar toll." />
                     <x-button type="submit" size="lg" icon="receipt" class="w-100">Send to office</x-button>
                 </form>
             </div>
         </details>
+        @endif
     @endif
 </x-layouts::app>

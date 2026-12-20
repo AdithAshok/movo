@@ -35,6 +35,20 @@
     $toCollect = $user->can('money.view') ? \App\Domain\Reports\Finance::position()['customers_owe'] : null;
 @endphp
 
+@php
+    // An owner or manager who also drives sees their own trip first.
+    $myDriver = \App\Domain\People\Models\Driver::where('user_id', $user->id)->whereNull('archived_at')->first();
+    $myDuty = $myDriver ? Duty::with('booking.stops')->where('driver_id', $myDriver->id)
+        ->whereIn('status', [DutyStatus::Assigned, DutyStatus::Accepted, DutyStatus::InProgress])->orderByRaw("status = 'in_progress' desc")->orderBy('planned_start_at')->first() : null;
+@endphp
+@if ($myDuty)
+    <a href="{{ route('my.duties.show', $myDuty) }}" class="m-card mb-3 border-primary">
+        <span class="m-eyebrow">{{ $myDuty->status === DutyStatus::InProgress ? 'You are on duty' : 'Your next duty' }}</span>
+        <span class="fw-bold">{{ $myDuty->booking?->route() ?? $myDuty->number }}</span>
+        <span class="m-sub mt-0">{{ $myDuty->planned_start_at->copy()->timezone($timezone)->format('D d M, H:i') }} · Open</span>
+    </a>
+@endif
+
 <div class="m-head">
     <div>
         <p class="m-eyebrow">{{ $current->get()->name }}</p>

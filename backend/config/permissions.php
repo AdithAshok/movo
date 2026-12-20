@@ -34,7 +34,8 @@ return [
         ],
         'Duties' => [
             'duties.view' => 'See duties, duty slips and the calendar',
-            'duties.manage' => 'Assign vehicles and drivers, record odometer readings',
+            'duties.manage' => 'Assign vehicles and drivers, record odometer readings, correct a trip\'s start and end',
+            'duties.delete' => 'Delete a trip entered by mistake (its driver pay is reversed)',
         ],
         'Expenses' => [
             'expenses.view' => 'See expenses and receipts',

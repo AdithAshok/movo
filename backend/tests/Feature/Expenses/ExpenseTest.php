@@ -54,16 +54,20 @@ class ExpenseTest extends TestCase
         $this->post("/my/duties/{$this->duty->id}/expenses", ['category' => 'toll', 'amount' => 'abc', 'paid_by' => 'driver'])->assertSessionHasErrors('amount');
         $this->post("/my/duties/{$this->duty->id}/expenses", [
             'category' => 'toll', 'amount' => '180', 'paid_by' => 'driver', 'description' => 'Walayar',
-            'receipt' => UploadedFile::fake()->image('bill.jpg'),
+            'receipt' => [UploadedFile::fake()->image('bill.jpg'), UploadedFile::fake()->create('page-2.pdf', 50, 'application/pdf')],
         ])->assertRedirect("/my/duties/{$this->duty->id}")->assertSessionHasNoErrors();
 
         $expense = $this->inOrganization(fn () => Expense::sole());
         $this->assertSame(['submitted', 18000, true, '2026-12-20', $this->duty->vehicle_id, $this->duty->driver_id],
             [$expense->status->value, $expense->amount_minor, $expense->billable, $expense->spent_on->toDateString(), $expense->vehicle_id, $expense->driver_id]);
-        Storage::disk('local')->assertExists($expense->receipt_path);
+        $this->assertCount(2, $expense->receipts());   // a photo and a PDF page of the same bill
+        Storage::disk('local')->assertExists(array_column($expense->receipts(), 'path'));
         $this->get("/my/duties/{$this->duty->id}")->assertSee('Awaiting approval')->assertSee('₹180.00', false);
 
         $this->actingAs($this->owner);
+        $this->get("/expenses/{$expense->id}")->assertSee("/expenses/{$expense->id}/receipt/1", false);
+        $this->get("/expenses/{$expense->id}/receipt/1")->assertOk();
+        $this->get("/expenses/{$expense->id}/receipt/2")->assertNotFound();
         $this->get('/')->assertSee('Expenses to approve');
         $this->get("/duties/{$this->duty->id}")->assertSee('Toll')->assertSee('charge customer');
         $this->get("/expenses/{$expense->id}")->assertOk()->assertSee('Approve');

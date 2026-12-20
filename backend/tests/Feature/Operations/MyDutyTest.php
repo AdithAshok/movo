@@ -115,10 +115,24 @@ class MyDutyTest extends TestCase
         $this->assertSame(['completed', 352, 'Anil Menon'], [$duty->status->value, $duty->kilometres(), $duty->customer_ack_name]);
         $this->assertStringContainsString('Driver: Toll paid in cash ₹180', $duty->notes);
 
+        // Once ended, the driver changes nothing; the office does.
+        $bill = ['category' => 'toll', 'amount' => '180', 'paid_by' => 'driver'];
+        $this->post("/my/duties/{$this->duty->id}/expenses", $bill)->assertSessionHasErrors(['duty' => 'This trip has ended. Ask the office to add the expense.']);
+        $this->get("/my/duties/{$this->duty->id}")->assertSee('goes through the office')->assertDontSee('Send to office');
+
         // The office sees the check result, the driver's note and who signed.
         $owner = $this->addMember($this->organization, User::factory()->create());
         $this->actingAs($owner)->get("/duties/{$this->duty->id}")->assertOk()
             ->assertSee('1 problem:', false)->assertSee('Brakes squeal')->assertSee('Toll paid in cash')->assertSee('Anil Menon');
+    }
+
+    public function test_an_owner_who_also_drives_finds_their_own_duty(): void
+    {
+        $owner = $this->addMember($this->organization, User::factory()->create(['name' => 'Asha Owner']));
+        $this->inOrganization(fn () => $this->duty->driver->forceFill(['user_id' => $owner->id])->save());
+
+        $this->actingAs($owner)->get('/')->assertOk()->assertSee('Your next duty')->assertSee('My duties');
+        $this->get("/my/duties/{$this->duty->id}")->assertOk()->assertSee('Accept this duty');
     }
 
     public function test_the_office_can_send_the_duty_link_to_the_driver(): void

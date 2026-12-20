@@ -67,15 +67,19 @@
         </div>
         <div class="col-lg-6">
             <x-card title="Receipt">
-                @if (! $expense->receipt_path)
+                @forelse ($expense->receipts() as $n => $file)
+                    <div @class(['mt-3' => $n > 0])>
+                        @if ($file['mime'] === 'application/pdf')
+                            <x-button variant="secondary" icon="file-text" :href="route('expenses.receipt', [$expense, $n])" target="_blank" rel="noopener">Open PDF {{ $n + 1 }}</x-button>
+                        @else
+                            <a href="{{ route('expenses.receipt', [$expense, $n]) }}" target="_blank" rel="noopener">
+                                <img src="{{ route('expenses.receipt', [$expense, $n]) }}" alt="Receipt {{ $n + 1 }} for {{ $expense->category->label() }}, {{ Money::format($expense->amount_minor) }}" class="img-fluid rounded border" loading="lazy">
+                            </a>
+                        @endif
+                    </div>
+                @empty
                     <x-empty-state title="No receipt" icon="receipt">FASTag tolls and small cash costs often have none.</x-empty-state>
-                @elseif ($expense->receipt_mime === 'application/pdf')
-                    <x-button variant="secondary" icon="file-text" :href="route('expenses.receipt', $expense)" target="_blank" rel="noopener">Open PDF</x-button>
-                @else
-                    <a href="{{ route('expenses.receipt', $expense) }}" target="_blank" rel="noopener">
-                        <img src="{{ route('expenses.receipt', $expense) }}" alt="Receipt for {{ $expense->category->label() }}, {{ Money::format($expense->amount_minor) }}" class="img-fluid rounded border">
-                    </a>
-                @endif
+                @endforelse
             </x-card>
         </div>
     </div>

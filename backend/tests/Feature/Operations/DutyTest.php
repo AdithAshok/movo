@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Domain\Audit\AuditLog;
 use App\Domain\Bookings\Models\Booking;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\User;
+use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\People\Models\Driver;
@@ -158,6 +160,46 @@ class DutyTest extends TestCase
         $this->post("/duties/{$duty->id}/cancel", ['cancel_reason' => 'Vehicle changed'])->assertRedirect();
         $this->get('/calendar?from=2026-12-19')->assertSee('Confirmed bookings without a vehicle')->assertSee($booking->number);
         $this->post("/bookings/{$booking->id}/complete")->assertRedirect();
+    }
+
+    public function test_the_office_corrects_a_trip_the_driver_started_late_and_can_delete_it(): void
+    {
+        $booking = $this->confirmedBooking();
+        $this->post("/bookings/{$booking->id}/duties", $this->assignment(['driver_pay' => '1500']));
+        $duty = $this->inOrganization(fn () => Duty::sole());
+        $this->post("/duties/{$duty->id}/start", ['reading_km' => 48100, 'read_at' => '2026-11-24T09:00'])->assertSessionHasNoErrors();
+
+        // The trip really left the day before.
+        $this->post("/duties/{$duty->id}/correct", ['start_at' => '2026-11-23T08:00', 'start_km' => 48000])->assertSessionHasErrors('reason');
+        $this->post("/duties/{$duty->id}/correct", ['start_at' => '2026-11-23T08:00', 'start_km' => 48000, 'reason' => 'Driver opened the app a day late'])
+            ->assertSessionHasNoErrors()->assertRedirect("/duties/{$duty->id}");
+        $duty = $this->inOrganization(fn () => $duty->fresh(['startReading']));
+        $this->assertSame(['2026-11-23 02:30:00', 48000], [$duty->actual_start_at->toDateTimeString(), $duty->startReading->reading_km]);
+        $this->assertTrue($this->inOrganization(fn () => AuditLog::where('event', 'corrected')->where('description', 'Trip corrected: Driver opened the app a day late')->exists()));
+
+        $this->post("/duties/{$duty->id}/end", ['reading_km' => 48300, 'read_at' => '2026-11-24T09:30'])->assertSessionHasNoErrors();
+        $this->assertSame(1500.0, (float) $this->inOrganization(fn () => DriverAccounts::balance($this->suresh)) / -100);
+
+        // The driver ended late: the office moves the end back and fixes the reading.
+        $this->post("/duties/{$duty->id}/correct", ['start_at' => '2026-11-23T08:00', 'start_km' => 48000, 'end_at' => '2026-11-22T08:00', 'end_km' => 48250, 'reason' => 'x'])
+            ->assertSessionHasErrors('end_at');
+        $this->post("/duties/{$duty->id}/correct", ['start_at' => '2026-11-23T08:00', 'start_km' => 48000, 'end_at' => '2026-11-24T08:45', 'end_km' => 48250, 'reason' => 'Ended at the hotel'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(250, $this->inOrganization(fn () => (int) $duty->fresh(['startReading', 'endReading'])->kilometres()));
+
+        // A Fleet Manager may correct but not delete.
+        $manager = $this->addMember($this->organization, User::factory()->create(), 'Fleet Manager');
+        $this->actingAs($manager)->delete("/duties/{$duty->id}", ['delete_reason' => 'x'])->assertForbidden();
+
+        $this->actingAs($this->owner)->delete("/duties/{$duty->id}", [])->assertSessionHasErrors('delete_reason');
+        $this->delete("/duties/{$duty->id}", ['delete_reason' => 'Entered twice'])->assertRedirect("/bookings/{$booking->id}");
+        $this->inOrganization(function () use ($duty) {
+            $this->assertSame([0, 1], [Duty::count(), Duty::withTrashed()->count()]);
+            $this->assertSame(0, OdometerReading::where('duty_id', $duty->id)->count());
+            $this->assertSame(0, DriverAccounts::balance($this->suresh));   // the trip pay was reversed
+        });
+        $this->get("/duties/{$duty->id}")->assertNotFound();
+        $this->get('/calendar?from=2026-11-20')->assertDontSee($duty->number);
     }
 
     public function test_permissions(): void

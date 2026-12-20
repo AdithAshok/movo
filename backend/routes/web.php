@@ -253,7 +253,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject'])->name('expenses.reject');
         });
         Route::get('expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
-        Route::get('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])->name('expenses.receipt');
+        Route::get('expenses/{expense}/receipt/{file?}', [ExpenseController::class, 'receipt'])->whereNumber('file')->name('expenses.receipt');
     });
 
     Route::middleware('can:duties.view')->group(function () {
@@ -264,7 +264,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('duties/{duty}/end', [DutyController::class, 'end'])->name('duties.end');
             Route::post('duties/{duty}/cancel', [DutyController::class, 'cancel'])->name('duties.cancel');
             Route::post('duties/{duty}/pay', [DutyController::class, 'updatePay'])->name('duties.pay');
+            Route::post('duties/{duty}/correct', [DutyController::class, 'correct'])->name('duties.correct');
         });
+        Route::delete('duties/{duty}', [DutyController::class, 'destroy'])->middleware('can:duties.delete')->name('duties.destroy');
         Route::middleware('can:gps.share')->group(function () {
             Route::post('duties/{duty}/share', [TripShareController::class, 'store'])->name('duties.share');
             Route::post('duties/{duty}/share/off', [TripShareController::class, 'destroy'])->name('duties.unshare');

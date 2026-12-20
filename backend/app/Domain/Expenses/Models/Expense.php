@@ -43,7 +43,7 @@ class Expense extends Model
     protected $fillable = ['spent_on', 'category', 'amount_minor', 'litres', 'paid_by', 'paid_from_account_id', 'billable', 'vehicle_id', 'duty_id', 'driver_id', 'description', 'full_tank'];
 
     /** @var list<string> the storage path is internal */
-    public array $auditExclude = ['receipt_path', 'receipt_mime'];
+    public array $auditExclude = ['receipt_path', 'receipt_mime', 'more_receipts'];
 
     /** @return array<string, string|class-string> */
     protected function casts(): array
@@ -51,8 +51,18 @@ class Expense extends Model
         return [
             'full_tank' => 'boolean', 'gps_km' => 'float', 'latitude' => 'float', 'longitude' => 'float',
             'spent_on' => 'date', 'category' => ExpenseCategory::class, 'status' => ExpenseStatus::class,
-            'amount_minor' => 'integer', 'billable' => 'boolean', 'decided_at' => 'datetime',
+            'amount_minor' => 'integer', 'billable' => 'boolean', 'decided_at' => 'datetime', 'more_receipts' => 'array',
         ];
+    }
+
+    /**
+     * Every file of the bill, the first one first.
+     *
+     * @return list<array{path: string, mime: string}>
+     */
+    public function receipts(): array
+    {
+        return $this->receipt_path ? [['path' => $this->receipt_path, 'mime' => (string) $this->receipt_mime], ...($this->more_receipts ?? [])] : [];
     }
 
     public function auditName(): string

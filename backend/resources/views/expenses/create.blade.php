@@ -82,7 +82,8 @@
             </div>
 
             <x-input name="description" label="Description" help="e.g. Walayar toll, front tyre puncture." />
-            <x-input name="receipt" label="Bill or receipt" type="file" accept="image/*,application/pdf" help="Photo or PDF, up to 10 MB." />
+            <x-input name="receipt[]" id="receipt" label="Bill or receipt" type="file" accept="image/*,application/pdf" multiple
+                :error="$errors->first('receipt') ?: $errors->first('receipt.*')" help="Photos or PDFs, from the camera or the gallery. Up to 5, each under 10 MB." />
 
             @can('expenses.approve')<p class="small text-body-secondary">You can approve expenses, so this one is approved as you save it.</p>@endcan
             <x-button type="submit" icon="check">Save expense</x-button>

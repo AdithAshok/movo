@@ -132,6 +132,48 @@
                     </x-card>
                 @endif
             @endcan
+            @can('duties.manage')
+                @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
+                    @php
+                        $local = fn ($value) => $value?->copy()->timezone($timezone)->format('Y-m-d\TH:i');
+                        $finished = $status === DutyStatus::Completed;
+                    @endphp
+                    <details class="card mb-4" id="correct" @if ($errors->hasAny(['start_at', 'start_km', 'end_at', 'end_km', 'reason', 'correct'])) open @endif>
+                        <summary class="card-body fw-medium">Correct the trip</summary>
+                        <div class="card-body pt-0">
+                            <p class="small text-body-secondary">When the driver started late, ended early or typed a wrong reading. GPS figures and the km follow the new values. The change and the reason go into the history.</p>
+                            @error('correct')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+                            <form method="POST" action="{{ route('duties.correct', $duty) }}" novalidate>
+                                @csrf
+                                <div class="row g-2">
+                                    <div class="col-sm-7"><x-input name="start_at" label="Started" type="datetime-local" :value="$local($duty->actual_start_at)" required /></div>
+                                    <div class="col-sm-5"><x-input name="start_km" label="Odometer at start (km)" inputmode="numeric" class="num" :value="$duty->startReading?->reading_km" required /></div>
+                                    @if ($finished)
+                                        <div class="col-sm-7"><x-input name="end_at" label="Ended" type="datetime-local" :value="$local($duty->actual_end_at)" required /></div>
+                                        <div class="col-sm-5"><x-input name="end_km" label="Odometer at end (km)" inputmode="numeric" class="num" :value="$duty->endReading?->reading_km" required /></div>
+                                    @endif
+                                </div>
+                                <x-input name="reason" label="Why?" required help="For example: driver started the app a day late." />
+                                <x-button type="submit" variant="secondary" icon="pencil">Save the correction</x-button>
+                            </form>
+                        </div>
+                    </details>
+                @endif
+            @endcan
+            @can('duties.delete')
+                <details class="card mb-4 border-danger-subtle" @if ($errors->has('delete_reason')) open @endif>
+                    <summary class="card-body fw-medium text-danger-emphasis">Delete this trip</summary>
+                    <div class="card-body pt-0">
+                        <p class="small text-body-secondary">For a trip entered by mistake. It disappears from the calendar, GPS and reports. @if ($status === DutyStatus::Completed && $duty->driver_pay_minor)The driver's pay of {{ \App\Support\Money::format($duty->driver_pay_minor) }} is reversed in the books. @endif Its expenses stay on the vehicle; its odometer readings are removed.</p>
+                        <form method="POST" action="{{ route('duties.destroy', $duty) }}" novalidate onsubmit="return confirm('Delete {{ $duty->number }}? This cannot be undone from the app.')">
+                            @csrf
+                            @method('DELETE')
+                            <x-input name="delete_reason" label="Why?" required />
+                            <x-button type="submit" variant="danger" icon="trash-2">Delete trip</x-button>
+                        </form>
+                    </div>
+                </details>
+            @endcan
             @foreach ($duty->inspections as $inspection)
                 <x-card :title="'Vehicle check ('.$inspection->stage.')'" class="mb-4">
                     @if ($inspection->problems)

@@ -15,6 +15,7 @@ use App\Support\Images;
 use App\Support\Money;
 use Closure;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -40,7 +41,8 @@ final class Expenses
             'paid_by' => ['required', Rule::in(array_keys(Expense::PAID_BY))],
             'paid_from_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('organization_id', app(CurrentOrganization::class)->require())->whereNotNull('money_kind')],
             'description' => ['nullable', 'string', 'max:255'],
-            'receipt' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240', function (string $attribute, mixed $file, Closure $fail) {
+            'receipt' => ['nullable', 'array', 'max:5'],
+            'receipt.*' => ['file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240', function (string $attribute, mixed $file, Closure $fail) {
                 if ($file instanceof UploadedFile && $file->getMimeType() !== 'application/pdf' && Images::tooLarge($file)) {
                     $fail('This photo is too large. Use the camera\'s normal mode.');
                 }
@@ -53,8 +55,9 @@ final class Expenses
     {
         return [
             'amount.required' => 'Enter the amount.',
-            'receipt.mimes' => 'Attach a photo or a PDF of the bill.',
-            'receipt.max' => 'The bill must be under 10 MB.',
+            'receipt.max' => 'Up to 5 files for one bill.',
+            'receipt.*.mimes' => 'Attach photos or PDFs of the bill.',
+            'receipt.*.max' => 'Each file must be under 10 MB.',
         ];
     }
 
@@ -63,8 +66,9 @@ final class Expenses
      * recording it themselves approves it in the same step: there is nobody else to wait for.
      *
      * @param  array<string, mixed>  $data
+     * @param  UploadedFile|list<UploadedFile>|null  $receipts  the bill: one file or several pages/photos
      */
-    public static function record(array $data, ?UploadedFile $receipt, User $by, bool $approve = false): Expense
+    public static function record(array $data, UploadedFile|array|null $receipts, User $by, bool $approve = false): Expense
     {
         $amount = Money::toMinor($data['amount']);
         if (! $amount) {
@@ -93,11 +97,13 @@ final class Expenses
                 $expense->forceFill(['latitude' => $fix->latitude, 'longitude' => $fix->longitude, 'gps_km' => $fix->device_km]);
             }
         }
-        if ($receipt) {
-            $directory = 'orgs/'.app(CurrentOrganization::class)->require().'/receipts';
-            $expense->forceFill($receipt->getMimeType() === 'application/pdf'
-                ? ['receipt_path' => $receipt->storeAs($directory, Str::uuid().'.pdf', 'local'), 'receipt_mime' => 'application/pdf']
-                : ['receipt_path' => Images::storeJpeg($receipt, $directory, 2000)[0], 'receipt_mime' => 'image/jpeg']);
+        // One bill can be several photos or PDFs: the first in receipt_path, the rest in more_receipts.
+        $directory = 'orgs/'.app(CurrentOrganization::class)->require().'/receipts';
+        $stored = array_map(fn (UploadedFile $file) => $file->getMimeType() === 'application/pdf'
+            ? ['path' => $file->storeAs($directory, Str::uuid().'.pdf', 'local'), 'mime' => 'application/pdf']
+            : ['path' => Images::storeJpeg($file, $directory, 2000)[0], 'mime' => 'image/jpeg'], array_values(Arr::wrap($receipts)));
+        if ($stored !== []) {
+            $expense->forceFill(['receipt_path' => $stored[0]['path'], 'receipt_mime' => $stored[0]['mime'], 'more_receipts' => array_slice($stored, 1) ?: null]);
         }
 
         try {
@@ -108,9 +114,7 @@ final class Expenses
                 }
             });
         } catch (Throwable $e) {
-            if ($expense->receipt_path) {
-                Storage::disk('local')->delete($expense->receipt_path);   // no orphan files
-            }
+            Storage::disk('local')->delete(array_column($stored, 'path'));   // no orphan files
             throw $e;
         }
 

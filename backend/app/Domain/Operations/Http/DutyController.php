@@ -75,6 +75,33 @@ class DutyController
         return to_route('duties.show', $duty)->with('status', "Duty completed: {$duty->fresh(['startReading', 'endReading'])?->kilometres()} km.");
     }
 
+    /** The office fixes when a trip really started and ended, and the odometer then (driver started late, ended early…). */
+    public function correct(Request $request, Duty $duty): RedirectResponse
+    {
+        $finished = $duty->status->value === 'completed';
+        $data = $request->validate([
+            'start_at' => ['required', 'date'],
+            'start_km' => ['required', 'integer', 'between:0,9999999'],
+            'end_at' => [$finished ? 'required' : 'nullable', 'date'],
+            'end_km' => [$finished ? 'required' : 'nullable', 'integer', 'between:0,9999999'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], ['reason.required' => 'Say why, for the history.', 'start_km.integer' => 'Enter whole km, for example 48213.', 'end_km.integer' => 'Enter whole km, for example 48213.']);
+
+        Duties::correct($duty->load(['startReading', 'endReading']), $this->utc($data['start_at']), (int) $data['start_km'],
+            $finished ? $this->utc($data['end_at']) : null, $finished ? (int) $data['end_km'] : null, $data['reason'], $request->user());
+
+        return to_route('duties.show', $duty)->with('status', 'Trip corrected. GPS figures follow the new times.');
+    }
+
+    public function destroy(Request $request, Duty $duty): RedirectResponse
+    {
+        $reason = $request->validate(['delete_reason' => ['required', 'string', 'max:255']], ['delete_reason.required' => 'Say why, for the history.'])['delete_reason'];
+        $booking = $duty->booking;
+        Duties::delete($duty, $reason, $request->user());
+
+        return ($booking ? to_route('bookings.show', $booking) : to_route('calendar'))->with('status', "{$duty->number} deleted.");
+    }
+
     /** Change the trip pay; on a completed duty the driver's account follows (old entry reversed, new posted). */
     public function updatePay(Request $request, Duty $duty): RedirectResponse
     {

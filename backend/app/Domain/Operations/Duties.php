@@ -2,8 +2,10 @@
 
 namespace App\Domain\Operations;
 
+use App\Domain\Audit\Audit;
 use App\Domain\Bookings\Models\Booking;
 use App\Domain\Documents\Documents;
+use App\Domain\Expenses\Models\Expense;
 use App\Domain\Fleet\Enums\Lifecycle;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\User;
@@ -13,12 +15,14 @@ use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\People\Enums\DriverStatus;
 use App\Domain\People\Models\Driver;
+use App\Domain\Telemetry\TripShares;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Support\Images;
 use App\Support\Numbers;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /** Assigning, starting, ending and cancelling duties, with the checks that keep the fleet consistent. */
@@ -165,6 +169,86 @@ final class Duties
             throw ValidationException::withMessages(['cancel_reason' => 'Only duties that have not started can be cancelled.']);
         }
         $duty->forceFill(['status' => DutyStatus::Cancelled, 'cancel_reason' => $reason])->save();
+    }
+
+    /**
+     * The office corrects a started or finished trip: when it really started and ended, and the odometer then.
+     * Readings must still fit between the vehicle's other readings. The reason goes into the history.
+     */
+    public static function correct(Duty $duty, Carbon $startAt, int $startKm, ?Carbon $endAt, ?int $endKm, string $reason, User $by): void
+    {
+        $finished = $duty->status === DutyStatus::Completed;
+        if (! $finished && $duty->status !== DutyStatus::InProgress) {
+            throw ValidationException::withMessages(['correct' => 'Only a started or finished trip can be corrected.']);
+        }
+        if ($startAt->isFuture()) {
+            throw ValidationException::withMessages(['start_at' => 'The start cannot be in the future.']);
+        }
+        if ($finished) {
+            if ($endAt === null || $endKm === null) {
+                throw ValidationException::withMessages(['end_at' => 'Give the end time and the closing reading.']);
+            }
+            if ($endAt->lte($startAt)) {
+                throw ValidationException::withMessages(['end_at' => 'The end must be after the start.']);
+            }
+            if ($endAt->isFuture()) {
+                throw ValidationException::withMessages(['end_at' => 'The end cannot be in the future.']);
+            }
+            if ($endKm < $startKm) {
+                throw ValidationException::withMessages(['end_km' => 'The closing reading cannot be below the starting reading.']);
+            }
+            if ($endKm - $startKm > self::MAX_DUTY_KM) {
+                throw ValidationException::withMessages(['end_km' => 'That is more than '.self::MAX_DUTY_KM.' km for one duty. Check the reading.']);
+            }
+        }
+
+        // The vehicle's other readings, before and after this trip, still have to make sense.
+        $others = OdometerReading::where('vehicle_id', $duty->vehicle_id)->where(fn ($q) => $q->whereNull('duty_id')->orWhere('duty_id', '!=', $duty->id));
+        $before = (clone $others)->where('read_at', '<', $startAt)->orderByDesc('read_at')->first();
+        if ($before && $startKm < $before->reading_km) {
+            throw ValidationException::withMessages(['start_km' => "The vehicle read {$before->reading_km} km before this, on {$before->read_at->format('d M H:i')}."]);
+        }
+        $after = (clone $others)->where('read_at', '>', $endAt ?? $startAt)->orderBy('read_at')->first();
+        if ($after && ($endKm ?? $startKm) > $after->reading_km) {
+            throw ValidationException::withMessages([$finished ? 'end_km' : 'start_km' => "The vehicle read {$after->reading_km} km after this, on {$after->read_at->format('d M H:i')}."]);
+        }
+
+        DB::transaction(function () use ($duty, $startAt, $startKm, $endAt, $endKm, $finished, $reason) {
+            $duty->startReading?->update(['reading_km' => $startKm, 'read_at' => $startAt]);
+            if ($finished) {
+                $duty->endReading?->update(['reading_km' => $endKm, 'read_at' => $endAt]);
+            }
+            $duty->forceFill(['actual_start_at' => $startAt, 'actual_end_at' => $finished ? $endAt : null])->save();
+            // The field changes are in the history already (Audited); this entry says why.
+            Audit::record($duty, 'corrected', "Trip corrected: {$reason}");
+        });
+    }
+
+    /**
+     * Remove a trip entered by mistake. It is hidden (soft-deleted), not erased: the driver's pay is
+     * reversed in the books, its expenses stay on the vehicle without the trip, its odometer readings
+     * go, and any passenger link stops.
+     */
+    public static function delete(Duty $duty, string $reason, User $by): void
+    {
+        DB::transaction(function () use ($duty, $reason, $by) {
+            if ($duty->status === DutyStatus::Completed && $duty->driver_pay_minor) {
+                $duty->forceFill(['driver_pay_minor' => 0])->save();
+                DriverAccounts::syncPay($duty, $by);   // reverses the posted trip pay
+            }
+            Expense::where('duty_id', $duty->id)->update(['duty_id' => null]);
+            TripShares::revoke($duty);
+            $readings = OdometerReading::where('duty_id', $duty->id)->get();
+            $duty->forceFill(['start_reading_id' => null, 'end_reading_id' => null])->save();
+            $readings->each(function (OdometerReading $reading) {
+                if ($reading->photo_path) {
+                    Storage::disk('local')->delete($reading->photo_path);
+                }
+                $reading->delete();
+            });
+            Audit::record($duty, 'removed', "Trip deleted: {$reason}");
+            $duty->delete();
+        });
     }
 
     private static function reading(Duty $duty, int $km, Carbon $at, string $source, ?UploadedFile $photo, User $by): OdometerReading

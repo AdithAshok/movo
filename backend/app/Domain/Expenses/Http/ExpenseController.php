@@ -79,11 +79,11 @@ class ExpenseController
         ]);
     }
 
-    public function receipt(Expense $expense): StreamedResponse
+    public function receipt(Expense $expense, int $file = 0): StreamedResponse
     {
-        abort_if($expense->receipt_path === null, 404);
+        $receipt = $expense->receipts()[$file] ?? abort(404);
 
-        return Storage::disk('local')->response($expense->receipt_path, null, ['Cache-Control' => 'private, max-age=86400']);
+        return Storage::disk('local')->response($receipt['path'], null, ['Cache-Control' => 'private, max-age=86400']);
     }
 
     public function approve(Request $request, Expense $expense): RedirectResponse
