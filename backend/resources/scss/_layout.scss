@@ -333,3 +333,138 @@ html.in-app :is(input, textarea, [contenteditable], p, dd, td) { user-select: te
   .app-header { padding: 0 .5rem 0 1rem; }
   .app-header > * { min-width: 0; }
 }
+
+// Phone screens (Today, Calendar, Duty): the designs' cards, tiles and pills. Colours come from the
+// theme (Bootstrap's *-subtle / *-emphasis), so dark mode works too.
+.m-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.m-eyebrow { margin: 0; font-size: .8125rem; color: var(--movo-text-2); }
+.m-title { margin: 2px 0 0; font-size: 1.625rem; font-weight: 700; letter-spacing: -.02em; }
+.m-icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.m-h2 { margin: 1.25rem 0 .5rem; font-size: .9375rem; font-weight: 700; }
+.m-day { margin: 1.25rem 0 .5rem; font-size: .8125rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--movo-text-2); }
+.m-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--movo-surface);
+  border: 1px solid var(--movo-border);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+a.m-card:hover, a.m-row:hover { border-color: var(--movo-primary); color: inherit; text-decoration: none; }
+.m-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-tile { display: block; padding: 12px 14px; border-radius: 14px; text-decoration: none; }
+a.m-tile:hover { text-decoration: none; filter: brightness(.97); }
+.m-tile-value { margin: 0; font-size: 1.625rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.m-tile-label { margin: 2px 0 0; font-size: .8125rem; font-weight: 600; }
+.m-pill { padding: 3px 9px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.m-tag { padding: 3px 8px; border-radius: 6px; background: var(--movo-surface-2); color: var(--movo-text-2); font-size: .75rem; font-weight: 600; }
+.m-sub { margin: 2px 0 0; font-size: .8125rem; color: var(--movo-text-2); }
+.m-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--movo-surface);
+  border: 1px solid var(--movo-border);
+  border-radius: 16px;
+  > li + li { border-top: 1px solid var(--movo-border); }
+  a { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: inherit; text-decoration: none; }
+}
+.m-date { flex: none; width: 44px; text-align: center; line-height: 1.2; }
+.m-date small { display: block; font-size: .6875rem; font-weight: 600; color: var(--movo-text-2); text-transform: uppercase; }
+.m-date strong { font-size: 1.125rem; }
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--movo-surface);
+  border: 1px solid var(--movo-border);
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+  + .m-row { margin-top: 8px; }
+}
+.m-icon-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; }
+.m-free { margin: 0; padding: 12px 14px; border: 1px dashed var(--movo-border); border-radius: 14px; color: var(--movo-text-2); }
+.m-clash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bs-danger-bg-subtle);
+  > p { margin: 0 2px; font-size: .8125rem; font-weight: 600; color: var(--bs-danger-text-emphasis); }
+  .m-row { border-color: transparent; margin: 0; }
+  &.is-warning { background: var(--bs-warning-bg-subtle); > p { color: var(--bs-warning-text-emphasis); } }
+}
+.m-week {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(46px, 1fr);
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 0;
+    border-radius: 10px;
+    color: var(--movo-text-2);
+    font-size: .6875rem;
+    text-decoration: none;
+    text-transform: uppercase;
+    strong { font-size: 1rem; color: var(--movo-text); }
+    i { width: 6px; height: 6px; border-radius: 50%; }
+    &.has-trips i { background: var(--movo-primary); }
+    &.clash { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); strong { color: inherit; } i { background: currentColor; } }
+    &.today { background: var(--movo-primary); color: #fff; strong { color: #fff; } i { background: #fff; } }
+  }
+}
+.m-fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(#{$tabbar-height} + 20px + env(safe-area-inset-bottom));
+  z-index: 1025;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 16px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgb(51 70 211 / .3);
+}
+.m-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: .8125rem; }
+.m-info > div { padding: 10px; border-radius: 10px; background: var(--movo-surface-2); }
+.m-info p { margin: 0; color: var(--movo-text-2); }
+.m-info p + p { margin-top: 2px; color: var(--movo-text); font-weight: 600; }
+// Vehicle check: a chip per item, ticked = OK.
+.m-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  font-size: .8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  input { margin: 0; accent-color: var(--bs-success); }
+  &:has(input:checked) { border-color: var(--bs-success); background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); font-weight: 600; }
+  &:has(input:focus-visible) { outline: 2px solid var(--movo-primary); outline-offset: 2px; }
+}
+.m-big { height: 56px; border-radius: 14px; font-size: 1.0625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; }

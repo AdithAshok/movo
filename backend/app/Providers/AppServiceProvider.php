@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -56,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // `artisan serve` strips most env vars from the PHP server it starts; keep the workspace ini (CA bundle, upload limits).
         ServeCommand::$passthroughVariables[] = 'PHP_INI_SCAN_DIR';
+
+        // Alpine (bundled with Livewire) on every page, also those without a Livewire component (the driver's duty forms).
+        Livewire::forceAssetInjection();
 
         // Catch N+1 queries during development; never throw in production.
         Model::preventLazyLoading(! $this->app->isProduction());

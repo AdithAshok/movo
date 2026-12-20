@@ -5,32 +5,30 @@
 @endphp
 
 <x-layouts::app title="My duties">
-    <x-page-header :title="'Hello, '.\Illuminate\Support\Str::before($driver->name, ' ')" />
+    @php
+        $hour = now($timezone)->hour;
+        $at = fn ($value) => $value?->copy()->timezone($timezone)->format('D d M, H:i');
+    @endphp
+    <div class="m-head">
+        <div>
+            <p class="m-eyebrow">{{ $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening') }}, {{ Str::before($driver->name, ' ') }}</p>
+            <h1 class="m-title">{{ ! $current ? 'My duties' : ($current->status === DutyStatus::InProgress ? 'On duty' : ($current->planned_start_at->copy()->timezone($timezone)->isToday() ? "Today's duty" : 'Next duty')) }}</h1>
+        </div>
+    </div>
     <x-session-status class="mb-3" />
 
     @if ($current)
-        <a href="{{ route('my.duties.show', $current) }}" class="card text-reset text-decoration-none mb-4 border-primary">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <span class="small text-body-secondary">{{ $current->status === DutyStatus::InProgress ? 'On duty now' : 'Next duty' }}</span>
-                    <x-status :tone="$current->status->tone()" :icon="$current->status->icon()">{{ $current->status->label() }}</x-status>
-                </div>
-                <div class="h3 mb-1">{{ $when($current) }}</div>
-                <div>{{ $current->booking?->route() ?? $current->number }}</div>
-                <div class="small text-body-secondary mt-1">{{ $current->vehicle->displayRegistration() }}@if ($current->booking) · {{ $current->booking->customer->name }}@endif</div>
-                <div class="btn btn-primary btn-lg w-100 mt-3">
-                    {{ match ($current->status) { DutyStatus::Assigned => 'Open and accept', DutyStatus::Accepted => 'Open and start', default => 'Open and end' } }}
-                </div>
-            </div>
+        @include('my._trip', ['duty' => $current])
+        <a href="{{ route('my.duties.show', $current) }}" class="btn btn-primary w-100 m-big mb-4">
+            <x-icon :name="$current->status === DutyStatus::InProgress ? 'circle-check' : 'navigation'" size="22" />
+            {{ match ($current->status) { DutyStatus::Assigned => 'Open and accept', DutyStatus::Accepted => 'Open and start', default => 'Open and end' } }}
         </a>
     @else
-        <x-card class="mb-4">
-            <x-empty-state title="No duties assigned" icon="calendar">New duties from the office will appear here.</x-empty-state>
-        </x-card>
+        <p class="m-free mb-4">No duties assigned. New duties from the office will appear here.</p>
     @endif
 
     @if ($upcoming->count() > 1)
-        <h2 class="h4">Coming up</h2>
+        <h2 class="m-h2">Coming up</h2>
         <div class="list-group mb-4">
             @foreach ($upcoming->reject(fn ($d) => $d->is($current)) as $duty)
                 <a href="{{ route('my.duties.show', $duty) }}" class="list-group-item list-group-item-action py-3">
@@ -45,7 +43,7 @@
     @endif
 
     @if ($statement->isNotEmpty())
-        <h2 class="h4">Your account</h2>
+        <h2 class="m-h2">Your account</h2>
         <x-card class="mb-4">
             <div class="d-flex justify-content-between align-items-baseline mb-2">
                 <span class="text-body-secondary">{{ $balance < 0 ? 'The office owes you' : ($balance > 0 ? 'You hold office money' : 'All settled') }}</span>
@@ -63,7 +61,7 @@
     @endif
 
     @if ($recent->isNotEmpty())
-        <h2 class="h4">Recently finished</h2>
+        <h2 class="m-h2">Recently finished</h2>
         <div class="list-group">
             @foreach ($recent as $duty)
                 <a href="{{ route('my.duties.show', $duty) }}" class="list-group-item list-group-item-action">

@@ -12,9 +12,16 @@
 @endphp
 
 <x-layouts::app title="Dashboard">
-    <x-page-header title="Dashboard">
-        <x-slot:description>{{ $current->get()->name }} · {{ $current->today()->format('l, d M Y') }}</x-slot:description>
-    </x-page-header>
+    {{-- Phones open on the Today screen; the full dashboard follows under it. --}}
+    <div class="d-lg-none mb-4">
+        @include('partials.today')
+        <h2 class="m-h2 mt-4">All figures</h2>
+    </div>
+    <div class="d-none d-lg-block">
+        <x-page-header title="Dashboard">
+            <x-slot:description>{{ $current->get()->name }} · {{ $current->today()->format('l, d M Y') }}</x-slot:description>
+        </x-page-header>
+    </div>
 
     @if ($counts['vehicles_total'] === 0 && $counts['drivers_active'] === 0)
         <x-card title="Get started">

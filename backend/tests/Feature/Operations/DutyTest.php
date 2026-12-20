@@ -152,7 +152,7 @@ class DutyTest extends TestCase
         $this->assertStringStartsWith('%PDF', $slip->getContent());
 
         $this->get('/calendar?from=2026-12-19')->assertOk()->assertSee('KL 07 CD 4521')->assertSee('Suresh')
-            ->assertSee('aria-labelledby="day-2026-12-19"', false);  // the phone day list
+            ->assertSee('id="day-2026-12-19"', false);  // the phone day list
         $this->post("/bookings/{$booking->id}/complete")->assertSessionHasErrors(['booking' => 'Finish or cancel its duties first.']);
 
         $this->post("/duties/{$duty->id}/cancel", ['cancel_reason' => 'Vehicle changed'])->assertRedirect();

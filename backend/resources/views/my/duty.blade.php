@@ -7,94 +7,86 @@
 @endphp
 
 <x-layouts::app :title="$duty->number">
-    <a href="{{ route('my.duties') }}" class="d-inline-flex align-items-center gap-1 mb-3"><x-icon name="chevron-left" /> My duties</a>
-    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h2 mb-0">{{ $at($duty->planned_start_at) }}</h1>
-        <x-status :tone="$status->tone()" :icon="$status->icon()">{{ $status->label() }}</x-status>
+    @php
+        $hour = now($timezone)->hour;
+        $isToday = $duty->planned_start_at->copy()->timezone($timezone)->isToday();
+        $heading = match ($status) {
+            DutyStatus::Assigned, DutyStatus::Accepted => $isToday ? "Today's duty" : 'Next duty',
+            DutyStatus::InProgress => 'On duty',
+            DutyStatus::Completed => 'Finished duty',
+            default => 'Cancelled duty',
+        };
+        $problems = collect(old('check', []))->filter(fn ($v) => $v === 'problem')->count();
+    @endphp
+    <a href="{{ route('my.duties') }}" class="d-inline-flex align-items-center gap-1 mb-2 small"><x-icon name="chevron-left" /> My duties</a>
+    <div class="m-head">
+        <div>
+            <p class="m-eyebrow">{{ $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening') }}, {{ Str::before($duty->driver->name, ' ') }}</p>
+            <h1 class="m-title">{{ $heading }}</h1>
+        </div>
     </div>
 
     <x-session-status class="mb-3" />
-    <x-error-summary class="mb-3" />
     @if ($errors->has('duty'))<div class="alert alert-danger" role="alert">{{ $errors->first('duty') }}</div>@endif
     @foreach (\App\Domain\Telemetry\Insights::advice($duty) as $advice)<div class="alert alert-warning fs-5" role="status"><x-icon name="triangle-alert" /> {{ $advice }}</div>@endforeach
 
-    <x-card class="mb-3">
-        <dl class="mb-0">
-            @if ($booking)
-                <dt class="small text-body-secondary fw-normal">Customer</dt>
-                <dd class="mb-2">
-                    <span class="fw-medium">{{ $booking->customer->name }}</span>
-                    @if ($booking->customer->phone)
-                        <div class="d-flex flex-wrap gap-2 mt-1"><x-contact-buttons :phone="$booking->customer->phone" /></div>
-                    @endif
-                </dd>
-                <dt class="small text-body-secondary fw-normal">Pickup</dt>
-                <dd class="mb-2">{{ $booking->pickup_location }}</dd>
-                <dt class="small text-body-secondary fw-normal">Route</dt>
-                <dd class="mb-2">{{ $booking->route() }}</dd>
-                @if ($booking->passengers)<dt class="small text-body-secondary fw-normal">Passengers</dt><dd class="mb-2">{{ $booking->passengers }}</dd>@endif
-                @if ($booking->notes)<dt class="small text-body-secondary fw-normal">Notes from the office</dt><dd class="mb-2" style="white-space: pre-line">{{ $booking->notes }}</dd>@endif
-            @endif
-            <dt class="small text-body-secondary fw-normal">Vehicle</dt>
-            <dd class="mb-2">{{ $duty->vehicle->displayRegistration() }} · {{ $duty->vehicle->title() }}</dd>
-            <dt class="small text-body-secondary fw-normal">Until</dt>
-            <dd class="mb-0">{{ $at($duty->planned_end_at) }}</dd>
-        </dl>
-    </x-card>
+    @include('my._trip')
 
     @if ($status === DutyStatus::Assigned)
         <form method="POST" action="{{ route('my.duties.accept', $duty) }}">
             @csrf
-            <x-button type="submit" size="lg" icon="circle-check" class="w-100">Accept this duty</x-button>
+            <button type="submit" class="btn btn-primary w-100 m-big"><x-icon name="circle-check" size="22" /> Accept this duty</button>
         </form>
 
     @elseif ($status === DutyStatus::Accepted)
-        <x-card title="Start the duty">
-            <form method="POST" action="{{ route('my.duties.start', $duty) }}" enctype="multipart/form-data" novalidate>
-                @csrf
-                <fieldset class="mb-3">
-                    <legend class="form-label fs-6">Vehicle check</legend>
-                    @error('check')<div class="text-danger-emphasis small mb-2">{{ $message }}</div>@enderror
+        <form method="POST" action="{{ route('my.duties.start', $duty) }}" enctype="multipart/form-data" novalidate
+            x-data="{ problems: {{ $problems }} }" @change="problems = $el.querySelectorAll('.m-check input[type=checkbox]:not(:checked)').length">
+            @csrf
+            <section class="m-card mb-3" aria-labelledby="check-title">
+                <div>
+                    <h2 id="check-title" class="fs-6 fw-bold mb-0">Before you start</h2>
+                    <p class="m-sub">Untick anything that is not OK.</p>
+                </div>
+                @error('check')<div class="text-danger-emphasis small">{{ $message }}</div>@enderror
+                <div class="m-checks" role="group" aria-labelledby="check-title">
                     @foreach (config('inspection.items') as $key => $label)
-                        <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom">
-                            <span id="check-{{ $key }}-label">{{ $label }}</span>
-                            <div class="btn-group" role="radiogroup" aria-labelledby="check-{{ $key }}-label">
-                                <input type="radio" class="btn-check" name="check[{{ $key }}]" id="check-{{ $key }}-ok" value="ok" @checked(old("check.{$key}", 'ok') === 'ok')>
-                                <label class="btn btn-outline-success" for="check-{{ $key }}-ok">OK</label>
-                                <input type="radio" class="btn-check" name="check[{{ $key }}]" id="check-{{ $key }}-problem" value="problem" @checked(old("check.{$key}") === 'problem')>
-                                <label class="btn btn-outline-danger" for="check-{{ $key }}-problem">Problem</label>
-                            </div>
-                        </div>
+                        <label class="m-check">
+                            <input type="hidden" name="check[{{ $key }}]" value="problem">
+                            <input type="checkbox" name="check[{{ $key }}]" value="ok" @checked(old("check.{$key}", 'ok') === 'ok')> {{ $label }}
+                        </label>
                     @endforeach
-                </fieldset>
-                <x-input name="check_notes" label="What is the problem?" type="textarea" help="Needed if you marked a problem." />
-                <x-input name="reading_km" label="Odometer now (km)" inputmode="numeric" pattern="[0-9]*" class="form-control-lg num" required />
-                <x-input name="photo" label="Photo of the odometer" type="file" accept="image/*" capture="environment" required />
-                <x-button type="submit" size="lg" icon="navigation" class="w-100">Start duty</x-button>
-            </form>
-        </x-card>
+                </div>
+                <div x-show="problems > 0" @if (! $problems && ! $errors->has('check_notes')) x-cloak @endif>
+                    <x-input name="check_notes" label="What is not OK?" type="textarea" help="The office sees this before the trip." />
+                </div>
+                @include('my._odometer')
+            </section>
+            <button type="submit" class="btn btn-primary w-100 m-big"><x-icon name="navigation" size="22" /> Start duty</button>
+        </form>
 
     @elseif ($status === DutyStatus::InProgress)
-        <p class="text-body-secondary">Started {{ $at($duty->actual_start_at) }} at {{ number_format($duty->startReading->reading_km) }} km.</p>
-        <x-card title="End the duty">
-            <form method="POST" action="{{ route('my.duties.end', $duty) }}" enctype="multipart/form-data" novalidate>
-                @csrf
-                <x-input name="reading_km" label="Odometer now (km)" inputmode="numeric" pattern="[0-9]*" class="form-control-lg num" required />
-                <x-input name="photo" label="Photo of the odometer" type="file" accept="image/*" capture="environment" required />
+        <form method="POST" action="{{ route('my.duties.end', $duty) }}" enctype="multipart/form-data" novalidate>
+            @csrf
+            <section class="m-card mb-3" aria-labelledby="end-title">
+                <div>
+                    <h2 id="end-title" class="fs-6 fw-bold mb-0">End the duty</h2>
+                    <p class="m-sub">Started {{ $at($duty->actual_start_at) }} at {{ number_format($duty->startReading->reading_km) }} km.</p>
+                </div>
+                @include('my._odometer')
                 <x-input name="customer_ack_name" label="Customer's name" required help="Show the customer the km and ask for their name." />
                 <x-input name="remarks" label="Anything the office should know?" type="textarea" />
-                <x-button type="submit" size="lg" icon="circle-check" class="w-100">End duty</x-button>
-            </form>
-        </x-card>
+            </section>
+            <button type="submit" class="btn btn-primary w-100 m-big"><x-icon name="circle-check" size="22" /> End duty</button>
+        </form>
 
     @elseif ($status === DutyStatus::Completed)
-        <x-card>
-            <p class="mb-1">Finished {{ $at($duty->actual_end_at) }}.</p>
-            <p class="h3 mb-0">{{ number_format((int) $duty->kilometres()) }} km</p>
-        </x-card>
+        <section class="m-card">
+            <p class="m-sub mt-0">Finished {{ $at($duty->actual_end_at) }}</p>
+            <p class="m-title mt-0">{{ number_format((int) $duty->kilometres()) }} km</p>
+        </section>
     @endif
 
-    <div class="mt-3">@include('gps._share', ['storeRoute' => 'my.duties.share', 'offRoute' => 'my.duties.unshare'])</div>
+    <div class="mt-4">@include('gps._share', ['storeRoute' => 'my.duties.share', 'offRoute' => 'my.duties.unshare'])</div>
 
     @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
         <h2 class="h4 mt-4">Expenses</h2>

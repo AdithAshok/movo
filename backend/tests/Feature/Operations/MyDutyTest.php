@@ -54,7 +54,7 @@ class MyDutyTest extends TestCase
         $other = $this->inOrganization(fn () => Duty::factory()->create(['number' => 'DS/OTHER/1']));
 
         $this->get('/')->assertRedirect('/my/duties');
-        $this->get('/my/duties')->assertOk()->assertSee('Hello, Suresh')->assertSee('Open and accept')->assertDontSee('DS/OTHER/1');
+        $this->get('/my/duties')->assertOk()->assertSee(', Suresh')->assertSee('Open and accept')->assertDontSee('DS/OTHER/1');
         $this->get("/my/duties/{$this->duty->id}")->assertOk()->assertSee('Accept this duty');
         $this->get("/my/duties/{$other->id}")->assertNotFound();
         $this->post("/my/duties/{$other->id}/accept")->assertNotFound();

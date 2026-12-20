@@ -68,7 +68,7 @@ class MyDutyController
     {
         $this->ensureOwn($request, $duty);
 
-        return view('my.duty', ['duty' => $duty->load(['booking.customer', 'booking.stops', 'vehicle', 'startReading', 'endReading', 'expenses'])]);
+        return view('my.duty', ['duty' => $duty->load(['booking.customer', 'booking.stops', 'vehicle', 'driver', 'startReading', 'endReading', 'expenses'])]);
     }
 
     public function accept(Request $request, Duty $duty): RedirectResponse
