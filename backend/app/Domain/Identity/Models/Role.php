@@ -11,4 +11,11 @@ use Spatie\Permission\Models\Role as SpatieRole;
  *
  * @property int $organization_id
  */
-class Role extends SpatieRole {}
+class Role extends SpatieRole
+{
+    /** The name people see: the locked owner role is "Super admin". */
+    public function label(): string
+    {
+        return $this->name === config('permissions.owner_role') ? 'Super admin' : $this->name;
+    }
+}

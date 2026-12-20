@@ -34,7 +34,7 @@ class ExpenseController
         return view('expenses.create', [
             'duty' => $duty,
             'vehicles' => Vehicle::whereNull('archived_at')->orderBy('registration_no')->get(),
-            'drivers' => Driver::whereNull('archived_at')->orderBy('name')->get(),
+            'drivers' => Driver::ours()->whereNull('archived_at')->orderBy('name')->get(),
             'moneyAccounts' => Account::money()->get(),
             'duties' => Duty::with('vehicle')->where('planned_start_at', '>=', now()->subDays(60))
                 ->where('status', '!=', 'cancelled')->orderByDesc('planned_start_at')->limit(50)->get(),

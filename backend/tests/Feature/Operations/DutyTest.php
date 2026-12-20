@@ -202,6 +202,27 @@ class DutyTest extends TestCase
         $this->get('/calendar?from=2026-11-20')->assertDontSee($duty->number);
     }
 
+    public function test_a_hire_out_trip_goes_with_another_operators_driver(): void
+    {
+        $booking = $this->confirmedBooking();
+        $form = $this->assignment(['driver_id' => 'outside', 'driver_pay' => '1000']);
+
+        $this->post("/bookings/{$booking->id}/duties", $form)->assertSessionHasErrors(['outside_name', 'outside_phone', 'outside_operator']);
+        $this->post("/bookings/{$booking->id}/duties", $form + ['outside_name' => 'Biju', 'outside_phone' => '98470 22222', 'outside_operator' => 'Sree Travels'])
+            ->assertSessionHasNoErrors();
+
+        $duty = $this->inOrganization(fn () => Duty::with('driver')->sole());
+        $this->assertSame(['Biju', 'Sree Travels', '+919847022222', null], [$duty->driver->name, $duty->driver->operator_name, $duty->driver->phone, $duty->driver_pay_minor]);
+        $this->get("/duties/{$duty->id}")->assertSee('(from Sree Travels)');
+        $this->get('/drivers')->assertDontSee('Biju');   // not one of ours
+
+        // One of our drivers' numbers cannot be used as an outside driver.
+        $this->inOrganization(fn () => $this->suresh->update(['phone' => '+919847033333']));
+        $other = $this->confirmedBooking('2027-01-05 06:00', '2027-01-06 20:00');
+        $this->post("/bookings/{$other->id}/duties", $this->assignment(['driver_id' => 'outside', 'planned_start_at' => '2027-01-05T06:00', 'planned_end_at' => '2027-01-06T20:00',
+            'outside_name' => 'X', 'outside_phone' => '9847033333', 'outside_operator' => 'Y']))->assertSessionHasErrors('outside_phone');
+    }
+
     public function test_permissions(): void
     {
         $booking = $this->confirmedBooking();

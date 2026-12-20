@@ -77,9 +77,15 @@ return [
         ],
     ],
 
-    // Owner is not listed: it is locked and passes every check (Gate::before in AppServiceProvider).
+    // Owner is not listed: it is locked and passes every check (Gate::before in AppServiceProvider); it is shown as
+    // "Super admin". The everyday set is Super admin, Admin, Office Staff and Driver; the others are specialist roles.
     'templates' => [
-        'Partner' => ['*'],
+        'Admin' => ['*'],
+        'Office Staff' => [
+            'dashboard.view', 'vehicles.view', 'drivers.view', 'documents.view', 'maintenance.view',
+            'parties.view', 'parties.manage', 'bookings.view', 'bookings.manage', 'bookings.review', 'duties.view', 'duties.manage',
+            'expenses.view', 'expenses.manage', 'gps.view', 'gps.share',
+        ],
         'Fleet Manager' => [
             'dashboard.view', 'activity.view', 'data.export', 'users.view', 'parties.view', 'bookings.view',
             'duties.view', 'duties.manage', 'expenses.view', 'expenses.manage',

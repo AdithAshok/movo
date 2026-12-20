@@ -46,7 +46,7 @@ final class FleetOverview
             'vehicles' => $vehicles,
             'vehicles_total' => array_sum($vehicles),
             'vehicles_on_trip' => Duty::where('status', DutyStatus::InProgress)->distinct()->count('vehicle_id'),
-            'drivers_active' => Driver::whereNull('archived_at')->where('status', DriverStatus::Active)->count(),
+            'drivers_active' => Driver::ours()->whereNull('archived_at')->where('status', DriverStatus::Active)->count(),
             'documents' => $documents,
         ];
     }

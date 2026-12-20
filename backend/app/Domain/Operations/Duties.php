@@ -96,7 +96,9 @@ final class Duties
         $warnings = [];
 
         $licence = $driver->licence_expiry?->toDateString();
-        if ($licence === null) {
+        if ($driver->isOutside()) {
+            // Another operator's driver: their licence is checked by their operator.
+        } elseif ($licence === null) {
             $warnings[] = "{$driver->name} has no licence expiry date recorded.";
         } elseif ($licence < $start) {
             $warnings[] = "{$driver->name}'s licence expired on {$driver->licence_expiry->format('d M Y')}.";

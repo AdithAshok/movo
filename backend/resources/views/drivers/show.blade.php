@@ -29,7 +29,7 @@
                     <x-status :tone="$driver->status->tone()" :icon="$driver->status->icon()">{{ $driver->status->label() }}</x-status>
                 @endif
             </div>
-            <p class="text-body-secondary mb-0 mt-1">{{ \App\Domain\Identity\Phone::display($driver->phone) }}</p>
+            <p class="text-body-secondary mb-0 mt-1">{{ \App\Domain\Identity\Phone::display($driver->phone) }}@if ($driver->isOutside()) · {{ $driver->operator_name }}'s driver, recorded for hire-out trips @endif</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             @can('money.view')

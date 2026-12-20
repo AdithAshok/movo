@@ -13,7 +13,7 @@
                     @method('PUT')
                     <x-input name="role_id" label="Role" type="select" required>
                         @foreach ($roles as $role)
-                            <option value="{{ $role->id }}" @selected((string) old('role_id', $currentRole?->id) === (string) $role->id)>{{ $role->name }}</option>
+                            <option value="{{ $role->id }}" @selected((string) old('role_id', $currentRole?->id) === (string) $role->id)>{{ $role->label() }}</option>
                         @endforeach
                     </x-input>
                     @if ($branches->count() > 1)

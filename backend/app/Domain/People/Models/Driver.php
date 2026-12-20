@@ -14,6 +14,7 @@ use App\Domain\Tenancy\CurrentOrganization;
 use App\Domain\Tenancy\Models\Branch;
 use Database\Factories\DriverFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $date_of_birth
  * @property Carbon|null $joining_date
  * @property Carbon|null $archived_at
+ * @property string|null $operator_name another tour operator's driver when set
  */
 #[UseFactory(DriverFactory::class)]
 class Driver extends Model
@@ -54,6 +56,21 @@ class Driver extends Model
             'joining_date' => 'date',
             'archived_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Our own drivers, not other operators' drivers recorded for a hire-out.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOurs(Builder $query): void
+    {
+        $query->whereNull('operator_name');
+    }
+
+    public function isOutside(): bool
+    {
+        return $this->operator_name !== null;
     }
 
     protected static function booted(): void

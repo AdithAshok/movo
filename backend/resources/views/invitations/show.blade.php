@@ -1,6 +1,6 @@
 <x-layouts::guest title="Invitation">
     <h1 class="h2 mb-1">Join {{ $organization->name }}</h1>
-    <p class="text-body-secondary mb-4">{{ $invitation->name }}, you are invited as <strong>{{ $invitation->role->name }}</strong>.</p>
+    <p class="text-body-secondary mb-4">{{ $invitation->name }}, you are invited as <strong>{{ $invitation->role->label() }}</strong>.</p>
 
     @if ($existing)
         @auth

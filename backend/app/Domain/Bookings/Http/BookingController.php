@@ -117,7 +117,7 @@ class BookingController
             'booking' => $booking->load(['customer', 'stops', 'quotations.author', 'acceptedQuotation', 'duties.vehicle', 'duties.driver',
                 'creator', 'reviewer', 'followUps.author']),
             'vehicles' => $vehicles,
-            'drivers' => Driver::whereNull('archived_at')->where('status', 'active')->orderBy('name')->get(),
+            'drivers' => Driver::ours()->whereNull('archived_at')->where('status', 'active')->orderBy('name')->get(),
             'overlaps' => $overlaps,
             // shortcut: counts confirmed trips that overlap this one, not whether they overlap each other; exact once a fleet has several vehicles busy.
             'taken' => $overlaps->where('status', BookingStatus::Confirmed)->count(),

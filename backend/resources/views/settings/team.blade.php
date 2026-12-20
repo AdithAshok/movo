@@ -23,7 +23,7 @@
                                 <div class="fw-medium">{{ $member->name }} @if ($member->is(auth()->user()))<span class="text-body-secondary small">(you)</span>@endif</div>
                                 <div class="small text-body-secondary">{{ $member->email ?? $member->phone }}</div>
                             </td>
-                            <td>{{ $member->roles->first()?->name ?? '—' }}</td>
+                            <td>{{ $member->roles->first()?->label() ?? '—' }}</td>
                             <td>{{ $branches->firstWhere('id', $member->pivot->branch_id)?->name ?? 'All branches' }}</td>
                             <td>
                                 @if ($member->pivot->status === 'active')
@@ -51,7 +51,7 @@
                         @foreach ($invitations as $invitation)
                             <tr>
                                 <td><div class="fw-medium">{{ $invitation->name }}</div><div class="small text-body-secondary">{{ $invitation->email ?? $invitation->phone }}</div></td>
-                                <td>{{ $invitation->role->name }}</td>
+                                <td>{{ $invitation->role->label() }}</td>
                                 <td>
                                     @if ($invitation->isExpired())
                                         <x-status tone="warning" icon="clock">Expired</x-status>
@@ -82,7 +82,7 @@
                 <x-input name="phone" label="Mobile number" type="tel" inputmode="tel" help="Drivers can sign in with just their mobile number." />
                 <x-input name="role_id" label="Role" type="select" required>
                     @foreach ($roles as $role)
-                        <option value="{{ $role->id }}" @selected((string) old('role_id') === (string) $role->id)>{{ $role->name }}</option>
+                        <option value="{{ $role->id }}" @selected((string) old('role_id') === (string) $role->id)>{{ $role->label() }}</option>
                     @endforeach
                 </x-input>
                 @if ($branches->count() > 1)

@@ -5,6 +5,7 @@ namespace App\Domain\Operations\Http;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Models\Booking;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Phone;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Operations\Duties;
 use App\Domain\Operations\Models\Duty;
@@ -38,17 +39,26 @@ class DutyController
     {
         abort_unless($booking->status === BookingStatus::Confirmed, 422, 'Confirm the booking before assigning a vehicle.');
         $org = $this->current->id();
+        $outside = $request->input('driver_id') === 'outside';   // the vehicle goes with another operator's driver
         $data = $request->validate([
             'vehicle_id' => ['required', Rule::exists('vehicles', 'id')->where('organization_id', $org)],
-            'driver_id' => ['required', Rule::exists('drivers', 'id')->where('organization_id', $org)],
+            'driver_id' => ['required', $outside ? 'string' : Rule::exists('drivers', 'id')->where('organization_id', $org)],
+            'outside_name' => [Rule::requiredIf($outside), 'nullable', 'string', 'max:255'],
+            'outside_phone' => [Rule::requiredIf($outside), 'nullable', 'string', 'max:20'],
+            'outside_operator' => [Rule::requiredIf($outside), 'nullable', 'string', 'max:255'],
             'planned_start_at' => ['required', 'date'],
             'planned_end_at' => ['required', 'date', 'after:planned_start_at'],
             'driver_pay' => ['nullable', 'string', 'max:20'],
-        ], ['planned_end_at.after' => 'The end must be after the start.']);
+        ], [
+            'planned_end_at.after' => 'The end must be after the start.',
+            'outside_name.required' => 'Enter the driver\'s name.', 'outside_phone.required' => 'Enter the driver\'s mobile number.',
+            'outside_operator.required' => 'Which operator is the driver from?',
+        ]);
+        $driverId = $outside ? $this->outsideDriver($data)->id : (int) $data['driver_id'];
 
-        $duty = Duties::assign($booking, (int) $data['vehicle_id'], (int) $data['driver_id'],
+        $duty = Duties::assign($booking, (int) $data['vehicle_id'], $driverId,
             $this->utc($data['planned_start_at']), $this->utc($data['planned_end_at']), $request->boolean('confirm'), $request->user(),
-            $this->pay($data['driver_pay'] ?? null));
+            $outside ? null : $this->pay($data['driver_pay'] ?? null));   // the other operator pays their own driver
 
         return to_route('bookings.show', $booking)->with('status', "{$duty->number} assigned.");
     }
@@ -185,6 +195,27 @@ class DutyController
         }
 
         return Money::toMinor($input) ?? throw ValidationException::withMessages(['driver_pay' => 'Enter the pay in rupees, for example 1500.']);
+    }
+
+    /**
+     * Another operator's driver, kept as a driver record marked with the operator (reused by phone number).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function outsideDriver(array $data): Driver
+    {
+        $phone = Phone::normalize($data['outside_phone']);
+        if ($phone === null) {
+            throw ValidationException::withMessages(['outside_phone' => 'Enter a 10-digit Indian mobile number.']);
+        }
+        $driver = Driver::where('phone', $phone)->first();
+        if ($driver && ! $driver->isOutside()) {
+            throw ValidationException::withMessages(['outside_phone' => "This is {$driver->name}'s number, one of your drivers. Choose them in the list."]);
+        }
+        $driver ??= new Driver(['phone' => $phone]);
+        $driver->fill(['name' => $data['outside_name'], 'status' => 'active'])->forceFill(['operator_name' => $data['outside_operator'], 'archived_at' => null])->save();
+
+        return $driver;
     }
 
     private function utc(string $local): Carbon

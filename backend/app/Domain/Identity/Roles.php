@@ -38,7 +38,8 @@ final class Roles
         DB::transaction(function () use ($organization) {
             Role::create(['name' => self::ownerName(), 'guard_name' => 'web', 'organization_id' => $organization->id]);
 
-            foreach (array_keys(config('permissions.templates')) as $template) {
+            $have = Role::where('organization_id', $organization->id)->pluck('name')->all();   // sync() may have made them already
+            foreach (array_diff(array_keys(config('permissions.templates')), $have) as $template) {
                 Role::create(['name' => $template, 'guard_name' => 'web', 'organization_id' => $organization->id])
                     ->syncPermissions(self::templatePermissions($template));
             }
@@ -49,7 +50,8 @@ final class Roles
 
     /**
      * Create permissions added to the catalogue since the last sync, and grant each new one to
-     * every organisation's role whose template lists it. Existing grants are never touched, so
+     * every organisation's role whose template lists it. A template role an organisation does not
+     * have yet (a template added later) is created for it. Existing grants are never touched, so
      * an owner's edits to a role survive.
      *
      * @return list<string> the newly created permission names
@@ -61,7 +63,20 @@ final class Roles
 
         DB::transaction(function () use ($new) {
             foreach ($new as $name) {
-                $permission = Permission::create(['name' => $name, 'guard_name' => 'web']);
+                Permission::create(['name' => $name, 'guard_name' => 'web']);
+            }
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+            // Template roles added since an organisation was set up (e.g. Office Staff).
+            foreach (Organization::pluck('id') as $organizationId) {
+                $have = Role::where('organization_id', $organizationId)->pluck('name')->all();
+                foreach (array_diff(array_keys(config('permissions.templates')), $have) as $template) {
+                    Role::create(['name' => $template, 'guard_name' => 'web', 'organization_id' => $organizationId])
+                        ->syncPermissions(self::templatePermissions($template));
+                }
+            }
+
+            foreach ($new as $name) {
+                $permission = Permission::findByName($name, 'web');
 
                 foreach (array_keys(config('permissions.templates')) as $template) {
                     if (in_array($name, self::templatePermissions($template), true)) {

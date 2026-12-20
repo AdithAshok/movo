@@ -29,7 +29,7 @@ class DriverTable extends DataTable
 
     protected function query(): Builder
     {
-        return Driver::query()->with('branch')
+        return Driver::ours()->with('branch')
             ->when(($this->filters['status'] ?? null) !== 'archived', fn (Builder $q) => $q->whereNull('archived_at'));
     }
 

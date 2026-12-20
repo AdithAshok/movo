@@ -15,7 +15,7 @@
                         <tbody>
                             @foreach ($roles as $role)
                                 <tr>
-                                    <td class="fw-medium">{{ $role->name }}</td>
+                                    <td class="fw-medium">{{ $role->label() }}</td>
                                     <td class="num">{{ $role->users_count }}</td>
                                     <td class="num">{{ $role->name === \App\Domain\Identity\Roles::ownerName() ? 'All' : $role->permissions_count }}</td>
                                     <td class="text-end">

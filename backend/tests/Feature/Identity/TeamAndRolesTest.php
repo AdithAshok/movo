@@ -29,7 +29,8 @@ class TeamAndRolesTest extends TestCase
     {
         return [
             'Owner' => ['Owner', true, true, true, true],
-            'Partner' => ['Partner', true, true, true, true],
+            'Admin' => ['Admin', true, true, true, true],
+            'Office Staff' => ['Office Staff', true, false, false, false],
             'Fleet Manager' => ['Fleet Manager', true, true, false, false],
             'Accountant' => ['Accountant', true, false, false, false],
             'Booking Manager' => ['Booking Manager', true, false, false, false],
@@ -136,7 +137,7 @@ class TeamAndRolesTest extends TestCase
     {
         $owner = $this->signInWithOrganization();
         $organization = $owner->organizations()->first();
-        $partner = $this->addMember($organization, User::factory()->create(), 'Partner');
+        $partner = $this->addMember($organization, User::factory()->create(), 'Admin');
         $ownerRole = app(CurrentOrganization::class)->runAs($organization, fn () => Role::findByName('Owner'));
 
         $this->actingAs($partner)
@@ -219,7 +220,21 @@ class TeamAndRolesTest extends TestCase
         $this->assertTrue($fleetManager->hasPermissionTo('vehicles.delete'));
         $this->assertFalse($fleetManager->hasPermissionTo('vehicles.manage'));
         $this->assertFalse(Role::where('organization_id', $organization->id)->where('name', 'Accountant')->sole()->hasPermissionTo('vehicles.delete'));
-        $this->assertTrue(Role::where('organization_id', $organization->id)->where('name', 'Partner')->sole()->hasPermissionTo('vehicles.delete'));
+        $this->assertTrue(Role::where('organization_id', $organization->id)->where('name', 'Admin')->sole()->hasPermissionTo('vehicles.delete'));
+    }
+
+    public function test_sync_gives_older_businesses_a_template_role_added_later_and_owner_shows_as_super_admin(): void
+    {
+        $owner = $this->signInWithOrganization();
+        $organization = $owner->organizations()->first();
+        Role::where('organization_id', $organization->id)->where('name', 'Office Staff')->sole()->delete();   // as if set up before Office Staff existed
+
+        $this->artisan('movo:sync-permissions')->assertSuccessful();
+
+        $office = Role::where('organization_id', $organization->id)->where('name', 'Office Staff')->sole();
+        $this->assertTrue($office->hasPermissionTo('bookings.manage'));
+        $this->assertFalse($office->hasPermissionTo('money.view'));
+        $this->get('/settings/team')->assertSee('Super admin')->assertSee('Office Staff');
     }
 
     public function test_sign_up_makes_the_new_user_owner(): void
