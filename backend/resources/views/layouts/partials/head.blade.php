@@ -15,6 +15,13 @@
             const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
             if (localStorage.getItem('movo-sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');
+            // Inside the installed app (the Android app, or "Add to home screen"): no pinch zoom, like a native app.
+            // Android's own text-size setting still applies. sessionStorage, not localStorage: Chrome tabs share it.
+            if (matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://')) sessionStorage.setItem('movo-app', '1');
+            if (sessionStorage.getItem('movo-app')) {
+                document.documentElement.classList.add('in-app');
+                document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+            }
         } catch (e) {}
     })();
 </script>

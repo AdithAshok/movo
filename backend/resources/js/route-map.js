@@ -86,7 +86,7 @@ document.querySelectorAll('[data-fleet-map]').forEach((el) => {
     let selected = null;
     // On phones the vehicle panel covers the bottom of the map: move the view up so the vehicles stay in sight.
     const liftAbovePanel = () => {
-        const panel = document.querySelector('.live-map-panel');
+        const panel = document.querySelector('.map-sheet');
         if (panel && getComputedStyle(panel).position === 'fixed') map.panBy([0, panel.offsetHeight / 2], { animate: false });
     };
 
@@ -99,7 +99,7 @@ document.querySelectorAll('[data-fleet-map]').forEach((el) => {
             const c = tone(v.tone);
             if (v.trail.length > 1) L.polyline(v.trail, { color: c, weight: 3, opacity: 0.6 }).addTo(layer);
             L.circleMarker([v.lat, v.lng], { radius: v.id === next ? 10 : 8, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 })
-                .bindTooltip(text(`${v.reg} · ${v.label}`), { permanent: vehicles.length <= 5, direction: 'top', offset: [0, -8] }).addTo(layer);
+                .bindTooltip(text(`${v.reg} · ${v.label}`), { permanent: vehicles.length <= 5, direction: 'top', offset: [0, -10], className: 'map-pill' }).addTo(layer);
         });
 
         const dots = vehicles.map((v) => [v.lat, v.lng]);

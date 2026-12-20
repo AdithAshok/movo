@@ -32,7 +32,7 @@
                 @endauth
                 {{ $header ?? '' }}
                 <div class="ms-auto d-flex align-items-center gap-1">
-                    @include('layouts.partials.theme-toggle')
+                    <div class="d-none d-lg-block">@include('layouts.partials.theme-toggle')</div>
                     {{ $headerEnd ?? '' }}
                     @auth
                         @include('layouts.partials.notifications')

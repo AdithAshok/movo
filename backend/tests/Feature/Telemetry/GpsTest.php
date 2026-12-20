@@ -206,7 +206,7 @@ class GpsTest extends TestCase
         $fleet = $this->inOrganization(fn () => Livewire::test(LiveMap::class)->viewData('fleet'));
 
         $this->assertSame($this->winger->id, $fleet['selected']);
-        $this->assertSame([['id' => $this->winger->id, 'reg' => 'KL 18 AJ 8004', 'lat' => 11.3, 'lng' => 75.7, 'label' => 'Moving', 'tone' => 'success',
+        $this->assertSame([['id' => $this->winger->id, 'reg' => 'KL 18 AJ 8004', 'lat' => 11.3, 'lng' => 75.7, 'label' => '40 km/h', 'tone' => 'success',
             'trail' => [[11.1, 75.7], [11.2, 75.7], [11.3, 75.7]]]], $fleet['vehicles']);
         $this->assertSame(['Garage'], array_column($fleet['places'], 'name'));
     }
@@ -217,7 +217,12 @@ class GpsTest extends TestCase
         $this->tracker();
 
         $this->get(route('gps.index'))->assertOk()->assertSee('Live map');
-        Livewire::test(LiveMap::class)->assertSee('KL 18 AJ 8004')->assertSee('Moving')->assertSee('data-fleet-map', false)->assertSee('42 km/h');
+        Livewire::test(LiveMap::class)->assertSee('KL 18 AJ 8004')->assertSee('Moving')->assertSee('data-fleet-map', false)->assertSee('42 km/h')
+            // Phone search and filter buttons.
+            ->assertSee('Moving 1')->assertSee('Parked 0')
+            ->set('show', 'parked')->assertSee('0 vehicles')
+            ->set('show', 'all')->set('search', 'kl18aj')->assertSee('1 vehicle')
+            ->set('search', 'nobody')->assertSee('No vehicle matches');
         $this->get(route('vehicles.show', $this->winger))->assertSee('See on the live map');
 
         $accountant = $this->addMember($this->organization, User::factory()->create(), 'Accountant');

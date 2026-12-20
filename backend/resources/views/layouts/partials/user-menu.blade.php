@@ -9,6 +9,12 @@
         <li class="px-3 py-2 small text-body-secondary">{{ $user->email ?? $user->phone }}</li>
         <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('account.security') }}"><x-icon name="shield-check" /> Account & security</a></li>
+        {{-- Phones have no theme button in the top bar. --}}
+        <li class="d-lg-none"><hr class="dropdown-divider"></li>
+        @foreach (['light' => ['Light', 'sun'], 'dark' => ['Dark', 'moon'], 'system' => ['Same as phone', 'monitor']] as $choice => [$label, $icon])
+            <li class="d-lg-none"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitemradio" aria-checked="false" data-theme-choice="{{ $choice }}"><x-icon :name="$icon" /> {{ $label }}</button></li>
+        @endforeach
+        <li class="d-lg-none"><hr class="dropdown-divider"></li>
         <li>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

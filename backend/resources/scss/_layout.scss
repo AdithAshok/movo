@@ -140,7 +140,7 @@ html[data-bs-theme="light"] .theme-icon-dark {
 }
 
 // Phone tab bar (below lg) ------------------------------------------------------
-$tabbar-height: 60px;
+$tabbar-height: 64px;
 
 .app-tabbar {
   position: fixed;
@@ -189,28 +189,147 @@ $tabbar-height: 60px;
   }
 }
 
-// Live map: on phones the map fills the screen and the vehicles sit in a panel at the bottom.
+// Live map: on phones the map fills the screen (no top bar), search and filters float on it,
+// and the chosen vehicle sits in a panel at the bottom that swipes up into the full list.
+[x-cloak] { display: none !important; }
 .fleet-map { height: min(60vh, 420px); min-height: 280px; }
+.leaflet-tooltip.map-pill {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #0B1230;
+  color: #fff;
+  font: 600 .75rem/1.4 $font-family-sans-serif;
+  box-shadow: 0 2px 6px rgb(16 24 40 / .3);
+  &::before { border-top-color: #0B1230; }
+}
 @include media-breakpoint-down(lg) {
+  .app-main:has(.live-map-canvas) .app-header,
   .live-map-header { display: none; }
   .live-map-canvas {
     position: fixed;
-    inset: 56px 0 calc(#{$tabbar-height} + env(safe-area-inset-bottom)) 0;
+    inset: 0 0 calc(#{$tabbar-height} + env(safe-area-inset-bottom)) 0;
     margin: 0;  // the row gutter would push it down
     padding: 0;
     .card { height: 100%; margin: 0 !important; border: 0; border-radius: 0; }
     .fleet-map { height: 100%; min-height: 0; border-radius: 0 !important; }
+    .leaflet-control-zoom { display: none; }  // two fingers zoom the map, as in Google Maps
   }
-  .live-map-panel {
+  .map-float {
+    position: fixed;
+    inset: calc(16px + env(safe-area-inset-top)) 16px auto 16px;
+    z-index: 1010;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .map-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--movo-surface);
+    color: var(--movo-text-3);
+    box-shadow: 0 4px 12px rgb(16 24 40 / .08), 0 1px 3px rgb(16 24 40 / .06);
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--movo-text);
+      font-size: 1rem;
+    }
+  }
+  .map-chips {
+    display: flex;
+    gap: 8px;
+    margin: -4px -16px;  // scroll edge to edge, room for the shadows
+    padding: 4px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .map-chip {
+    flex: none;
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--movo-surface);
+    color: var(--movo-text);
+    font-size: .8125rem;
+    font-weight: 500;
+    box-shadow: 0 1px 3px rgb(16 24 40 / .1);
+    &.active { background: #0B1230; color: #fff; font-weight: 600; }
+  }
+  html[data-bs-theme="dark"] .map-chip.active { background: var(--movo-primary); }
+  .map-sheet {
     position: fixed;
     inset: auto 0 calc(#{$tabbar-height} + env(safe-area-inset-bottom)) 0;
     z-index: 1010;  // above Leaflet's panes (400–700)
+    width: auto;
+    margin: 0;
     max-height: 45dvh;
     overflow-y: auto;
-    padding: .75rem 1rem;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 20px 18px;
     background: var(--movo-surface);
-    border-top: 1px solid var(--movo-border);
-    border-radius: 1rem 1rem 0 0;
-    box-shadow: 0 -4px 16px rgb(0 0 0 / .08);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 24px rgb(16 24 40 / .12);
+    transition: max-height .2s ease-out;
+    &.is-open { max-height: 80dvh; }
   }
+  .map-sheet-handle {
+    align-self: center;
+    flex: none;
+    width: 48px;
+    height: 20px;
+    margin: -6px 0 -8px;
+    border: 0;
+    background: none;
+    &::before { content: ""; display: block; width: 40px; height: 4px; margin: auto; border-radius: 2px; background: var(--movo-border); }
+  }
+  .map-sheet-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .map-tag {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--movo-surface-2);
+    color: var(--movo-text-2);
+    font-size: .75rem;
+    font-weight: 600;
+  }
+  .map-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    .btn { height: 48px; border-radius: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  }
+}
+
+// Feels like an app on phones: no grey flash on tap, no double-tap zoom, no menu button (the tab bar has More).
+html { -webkit-tap-highlight-color: transparent; }
+body { touch-action: manipulation; }
+html.in-app body { overscroll-behavior-y: none; user-select: none; }
+html.in-app :is(input, textarea, [contenteditable], p, dd, td) { user-select: text; }
+@include media-breakpoint-down(lg) {
+  .sidebar-open-btn { display: none; }
+  .app-header { padding: 0 .5rem 0 1rem; }
+  .app-header > * { min-width: 0; }
 }

@@ -13,8 +13,8 @@
         : array_values(array_filter([
             ['dashboard', 'dashboard', 'house', 'Today'],
             $user->can('duties.view') ? ['calendar', 'calendar|duties.*', 'calendar', 'Calendar'] : null,
-            $user->can('gps.view') ? ['gps.index', 'gps.index|gps.history', 'map', 'Map'] : null,
-            $user->can('bookings.view') ? ['bookings.index', 'bookings.index|bookings.show|bookings.edit', 'book-open', 'Bookings'] : ['bookings.create', 'bookings.create', 'circle-plus', 'Enquiry'],
+            $user->can('gps.view') ? ['gps.index', 'gps.index|gps.history', 'map-pin', 'Map'] : null,
+            $user->can('bookings.view') ? ['bookings.index', 'bookings.index|bookings.show|bookings.edit', 'inbox', 'Bookings'] : ['bookings.create', 'bookings.create', 'circle-plus', 'Enquiry'],
         ]));
 @endphp
 <nav class="app-tabbar d-lg-none" aria-label="Tabs">
@@ -27,7 +27,7 @@
     @endforeach
     @unless ($isDriver)
         <button type="button" class="app-tab" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar">
-            <x-icon name="menu" size="22" />
+            <x-icon name="ellipsis" size="22" />
             <span>More</span>
         </button>
     @endunless
