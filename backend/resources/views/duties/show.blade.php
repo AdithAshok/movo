@@ -46,12 +46,12 @@
                 <dl class="row mb-0">
                     @if ($booking)
                         <dt class="col-sm-4 fw-medium text-body-secondary">Customer</dt>
-                        <dd class="col-sm-8">{{ $booking->customer->name }}@if ($booking->customer->phone)<div class="small"><a href="tel:{{ $booking->customer->phone }}">{{ Phone::display($booking->customer->phone) }}</a></div>@endif</dd>
+                        <dd class="col-sm-8">{{ $booking->customer->name }}@if ($booking->customer->phone)<div class="small mb-1">{{ Phone::display($booking->customer->phone) }}</div><div class="d-flex flex-wrap gap-2"><x-contact-buttons :phone="$booking->customer->phone" /></div>@endif</dd>
                         <dt class="col-sm-4 fw-medium text-body-secondary">Route</dt><dd class="col-sm-8">{{ $booking->route() }}</dd>
                     @endif
                     <dt class="col-sm-4 fw-medium text-body-secondary">Planned</dt><dd class="col-sm-8">{{ $at($duty->planned_start_at) }} – {{ $at($duty->planned_end_at) }}</dd>
                     <dt class="col-sm-4 fw-medium text-body-secondary">Vehicle</dt><dd class="col-sm-8"><a href="{{ route('vehicles.show', $duty->vehicle) }}">{{ $duty->vehicle->displayRegistration() }}</a> · {{ $duty->vehicle->title() }}</dd>
-                    <dt class="col-sm-4 fw-medium text-body-secondary">Driver</dt><dd class="col-sm-8"><a href="{{ route('drivers.show', $duty->driver) }}">{{ $duty->driver->name }}</a> · {{ Phone::display($duty->driver->phone) }}</dd>
+                    <dt class="col-sm-4 fw-medium text-body-secondary">Driver</dt><dd class="col-sm-8"><a href="{{ route('drivers.show', $duty->driver) }}">{{ $duty->driver->name }}</a> · {{ Phone::display($duty->driver->phone) }}@if ($duty->driver->phone)<div class="d-flex flex-wrap gap-2 mt-1"><x-contact-buttons :phone="$duty->driver->phone" who="driver" /></div>@endif</dd>
                     <dt class="col-sm-4 fw-medium text-body-secondary">Driver pay</dt>
                     <dd class="col-sm-8 mb-0">
                         {{ $duty->driver_pay_minor !== null ? \App\Support\Money::format($duty->driver_pay_minor) : 'Not set' }}

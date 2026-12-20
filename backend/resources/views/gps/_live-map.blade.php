@@ -12,14 +12,25 @@
             </x-empty-state>
         </x-card>
     @else
+        @php $position = $positions->get($current->id); @endphp
         <div class="row g-4">
-            <div class="col-lg-4">
-                <x-card flush>
+            <div class="col-lg-8 order-lg-2 live-map-canvas">
+                {{-- Leaflet keeps its own DOM (wire:ignore); each refresh only changes data-fleet, which the map script watches. --}}
+                <div id="fleet-map-data" data-fleet="{{ json_encode($fleet) }}" hidden></div>
+                <x-card flush class="mb-3">
+                    <div wire:ignore data-fleet-map="#fleet-map-data" class="fleet-map rounded"
+                        role="region" aria-label="Map of all vehicles, coloured by state, with their last two hours. The same vehicles are listed with it."></div>
+                </x-card>
+                <p class="small text-body-secondary mb-0 d-none d-lg-block">A tracker sleeps while the ignition is off, so a parked vehicle shows its last position. Lines are the last two hours; shaded circles are named places.</p>
+            </div>
+
+            <div class="col-lg-4 order-lg-1 live-map-panel">
+                <x-card flush class="mb-3">
                     <ul class="list-group list-group-flush">
                         @foreach ($vehicles as $vehicle)
                             @php
-                                $position = $positions->get($vehicle->id);
-                                [$label, $tone, $icon] = Gps::STATES[Gps::state($position)];
+                                $vehiclePosition = $positions->get($vehicle->id);
+                                [$label, $tone, $icon] = Gps::STATES[Gps::state($vehiclePosition)];
                             @endphp
                             <li class="list-group-item p-0">
                                 <button type="button" wire:click="$set('selected', {{ $vehicle->id }})" @class(['btn btn-ghost w-100 text-start rounded-0 px-3 py-2', 'active' => $current?->id === $vehicle->id])
@@ -28,24 +39,25 @@
                                         <span class="fw-medium">{{ $vehicle->displayRegistration() }}</span>
                                         <x-status :tone="$tone" :icon="$icon">{{ $label }}</x-status>
                                     </span>
-                                    <span class="d-block small text-body-secondary">{{ $position ? $position->speed_kmh.' km/h · '.$position->fixed_at->diffForHumans() : 'Waiting for the first position' }}</span>
+                                    <span class="d-block small text-body-secondary">{{ $vehiclePosition ? $vehiclePosition->speed_kmh.' km/h · '.$vehiclePosition->fixed_at->diffForHumans() : 'Waiting for the first position' }}</span>
                                 </button>
                             </li>
                         @endforeach
                     </ul>
                 </x-card>
-            </div>
 
-            <div class="col-lg-8">
-                @php $position = $positions->get($current->id); @endphp
-                {{-- Leaflet keeps its own DOM (wire:ignore); each refresh only changes data-fleet, which the map script watches. --}}
-                <div id="fleet-map-data" data-fleet="{{ json_encode($fleet) }}" hidden></div>
-                <x-card flush class="mb-3">
-                    <div wire:ignore data-fleet-map="#fleet-map-data" style="height: min(60vh, 420px); min-height: 280px" class="rounded"
-                        role="region" aria-label="Map of all vehicles, coloured by state, with their last two hours. The same vehicles are listed beside it."></div>
-                </x-card>
                 <x-card :title="$current->displayRegistration()">
-                    <x-slot:actions><x-button size="sm" variant="secondary" icon="history" :href="route('gps.history', $current)">Route history</x-button></x-slot:actions>
+                    @if ($duty)
+                        <p class="mb-2">
+                            <a href="{{ route('duties.show', $duty) }}" class="fw-medium">{{ $duty->driver->name }}</a>
+                            <span class="small text-body-secondary">· {{ $duty->booking?->route() ?? $duty->number }}</span>
+                        </p>
+                    @endif
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if ($duty?->driver->phone)<x-contact-buttons :phone="$duty->driver->phone" who="driver" />@endif
+                        <x-button size="sm" variant="secondary" icon="history" :href="route('gps.history', $current)">History</x-button>
+                        @if ($duty)<x-button size="sm" variant="secondary" icon="share-2" :href="route('duties.show', $duty).'#share'">Share trip</x-button>@endif
+                    </div>
                     @if ($position)
                         <dl class="row mb-0">
                             <dt class="col-sm-4 fw-medium text-body-secondary">Last position</dt><dd class="col-sm-8">{{ $when($position) }}</dd>
@@ -62,7 +74,6 @@
                         <p class="text-body-secondary mb-0">No position yet.@if ($current->gpsTracker->last_error) {{ $current->gpsTracker->last_error }}@endif</p>
                     @endif
                 </x-card>
-                <p class="small text-body-secondary mt-2 mb-0">A tracker sleeps while the ignition is off, so a parked vehicle shows its last position. Lines are the last two hours; shaded circles are named places.</p>
             </div>
         </div>
     @endif

@@ -3,6 +3,7 @@
 namespace App\Domain\Operations\Http;
 
 use App\Domain\Expenses\Expenses;
+use App\Domain\Expenses\Models\Expense;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\JournalLine;
@@ -49,6 +50,17 @@ class MyDutyController
                 ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
                 ->orderByDesc('journal_entries.entry_date')->orderByDesc('journal_lines.id')->limit(8)
                 ->get(['journal_lines.debit_minor', 'journal_lines.credit_minor', 'journal_entries.entry_date', 'journal_entries.narration']),
+        ]);
+    }
+
+    /** The driver's own expenses and what the office did with them. New ones are added on the running duty. */
+    public function expenses(Request $request): View
+    {
+        $driver = $this->driver($request);
+
+        return view('my.expenses', [
+            'expenses' => Expense::with('duty')->where('driver_id', $driver->id)->latest('spent_on')->latest('id')->limit(50)->get(),
+            'running' => Duty::where('driver_id', $driver->id)->where('status', DutyStatus::InProgress)->first(),
         ]);
     }
 

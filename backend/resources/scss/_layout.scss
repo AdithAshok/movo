@@ -138,3 +138,79 @@ html[data-bs-theme="light"] .theme-icon-dark {
   .card { border: 0; box-shadow: none; }
   a { color: inherit; text-decoration: none; }
 }
+
+// Phone tab bar (below lg) ------------------------------------------------------
+$tabbar-height: 60px;
+
+.app-tabbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 1030;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--movo-surface);
+  border-top: 1px solid var(--movo-border);
+}
+.app-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: $tabbar-height;
+  border: 0;
+  background: none;
+  color: var(--movo-text-2);
+  font-size: .75rem;
+  font-weight: 500;
+
+  text-decoration: none;
+
+  &:hover { color: var(--movo-text); text-decoration: none; }
+  &.active { color: var(--movo-primary); }
+}
+@include media-breakpoint-down(lg) {
+  .app-content { padding-bottom: calc(#{$tabbar-height} + 1rem + env(safe-area-inset-bottom)); }
+  .toast-container { bottom: calc(#{$tabbar-height} + env(safe-area-inset-bottom)) !important; }
+}
+@media print { .app-tabbar { display: none !important; } }
+
+// Lists: below md each table row becomes a card, every cell labelled by its column.
+@include media-breakpoint-down(md) {
+  .table-cards {
+    thead { display: none; }
+    tr { display: block; padding: .75rem 1rem; border-bottom: 1px solid var(--movo-border); }
+    td { display: flex; justify-content: space-between; gap: 1rem; padding: .125rem 0; border: 0; text-align: end; }
+    td::before { content: attr(data-label); color: var(--movo-text-3); text-align: start; }
+    td:first-child { display: block; font-weight: 600; text-align: start; }
+    td:first-child::before, td[colspan]::before { content: none; }
+    td[colspan] { display: block; }
+  }
+}
+
+// Live map: on phones the map fills the screen and the vehicles sit in a panel at the bottom.
+.fleet-map { height: min(60vh, 420px); min-height: 280px; }
+@include media-breakpoint-down(lg) {
+  .live-map-header { display: none; }
+  .live-map-canvas {
+    position: fixed;
+    inset: 56px 0 calc(#{$tabbar-height} + env(safe-area-inset-bottom)) 0;
+    margin: 0;  // the row gutter would push it down
+    padding: 0;
+    .card { height: 100%; margin: 0 !important; border: 0; border-radius: 0; }
+    .fleet-map { height: 100%; min-height: 0; border-radius: 0 !important; }
+  }
+  .live-map-panel {
+    position: fixed;
+    inset: auto 0 calc(#{$tabbar-height} + env(safe-area-inset-bottom)) 0;
+    z-index: 1010;  // above Leaflet's panes (400–700)
+    max-height: 45dvh;
+    overflow-y: auto;
+    padding: .75rem 1rem;
+    background: var(--movo-surface);
+    border-top: 1px solid var(--movo-border);
+    border-radius: 1rem 1rem 0 0;
+    box-shadow: 0 -4px 16px rgb(0 0 0 / .08);
+  }
+}

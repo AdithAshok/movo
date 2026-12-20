@@ -84,6 +84,11 @@ document.querySelectorAll('[data-fleet-map]').forEach((el) => {
     const tone = (name) => color(name === 'neutral' ? '--bs-secondary' : `--bs-${name}`, '#6B7280');
     let fitted = false;
     let selected = null;
+    // On phones the vehicle panel covers the bottom of the map: move the view up so the vehicles stay in sight.
+    const liftAbovePanel = () => {
+        const panel = document.querySelector('.live-map-panel');
+        if (panel && getComputedStyle(panel).position === 'fixed') map.panBy([0, panel.offsetHeight / 2], { animate: false });
+    };
 
     const render = () => {
         const { vehicles, places, selected: next } = JSON.parse(source.dataset.fleet);
@@ -104,8 +109,10 @@ document.querySelectorAll('[data-fleet-map]').forEach((el) => {
             else if (dots.length === 1) map.setView(dots[0], 14);
             else map.setView([22, 79], 4);
             fitted = true;
+            liftAbovePanel();
         } else if (next !== selected && chosen) {
-            map.panTo([chosen.lat, chosen.lng]);   // a vehicle picked in the list
+            map.panTo([chosen.lat, chosen.lng], { animate: false });   // a vehicle picked in the list
+            liftAbovePanel();
         }
         selected = next;
     };

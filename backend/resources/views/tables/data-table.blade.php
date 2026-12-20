@@ -63,7 +63,7 @@
 
     <x-card flush>
         <div class="table-responsive" wire:loading.class="opacity-50" wire:target="search,filters,sortBy,perPage,gotoPage,nextPage,previousPage,clearFilters">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle table-cards">
                 <thead>
                     <tr>
                         @foreach ($columns as $column)
@@ -85,7 +85,7 @@
                     @forelse ($rows as $row)
                         <tr wire:key="row-{{ $row->getKey() }}">
                             @foreach ($columns as $column)
-                                <td x-show="shown('{{ $column->key }}')" @class(['num' => $column->numeric])>{{ $column->value($row) }}</td>
+                                <td x-show="shown('{{ $column->key }}')" data-label="{{ $column->label }}" @class(['num' => $column->numeric])>{{ $column->value($row) }}</td>
                             @endforeach
                         </tr>
                     @empty

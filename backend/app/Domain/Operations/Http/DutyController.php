@@ -121,14 +121,14 @@ class DutyController
             'from' => $from,
             'days' => collect(range(0, 13))->map(fn ($i) => $from->addDays($i)),
             'vehicles' => Vehicle::whereNull('archived_at')->where('lifecycle_status', 'active')->orderBy('registration_no')->get(),
-            'duties' => Duty::with(['booking', 'driver'])->where('status', '!=', 'cancelled')
+            'duties' => Duty::with(['booking', 'driver', 'vehicle'])->where('status', '!=', 'cancelled')
                 ->where('planned_start_at', '<', $to->utc())->where('planned_end_at', '>', $from->utc())->get()->groupBy('vehicle_id'),
             'unassigned' => Booking::with('customer')->where('status', BookingStatus::Confirmed)
                 ->where('pickup_at', '<', $to->utc())->where('return_at', '>', $from->utc())
                 ->whereDoesntHave('duties', fn ($q) => $q->where('status', '!=', 'cancelled'))->orderBy('pickup_at')->get(),
             // Every trip still on, enquiries included, so a new enquiry can be checked against what is already promised.
             'bookings' => $request->user()->can('bookings.view')
-                ? Booking::with('customer')->whereIn('status', BookingStatus::liveValues())
+                ? Booking::with(['customer', 'stops'])->whereIn('status', BookingStatus::liveValues())
                     ->where('pickup_at', '<', $to->utc())->where('return_at', '>', $from->utc())->orderBy('pickup_at')->get()
                 : collect(),
             'timezone' => $timezone,

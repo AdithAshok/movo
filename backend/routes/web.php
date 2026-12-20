@@ -65,6 +65,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // The driver's own duties (access by the linked driver record, not by permission).
     Route::get('my/duties', [MyDutyController::class, 'index'])->name('my.duties');
     Route::get('my/duties/{duty}', [MyDutyController::class, 'show'])->name('my.duties.show');
+    Route::get('my/expenses', [MyDutyController::class, 'expenses'])->name('my.expenses');
     Route::post('my/duties/{duty}/accept', [MyDutyController::class, 'accept'])->name('my.duties.accept');
     Route::post('my/duties/{duty}/start', [MyDutyController::class, 'start'])->name('my.duties.start');
     Route::post('my/duties/{duty}/end', [MyDutyController::class, 'end'])->name('my.duties.end');

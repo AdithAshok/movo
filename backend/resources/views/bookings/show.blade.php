@@ -22,6 +22,7 @@
                 @can('parties.view')<a href="{{ route('parties.show', $customer) }}">{{ $customer->name }}</a>@else {{ $customer->name }} @endcan
                 @if ($customer->phone) · {{ Phone::display($customer->phone) }}@endif
             </p>
+            @if ($customer->phone)<div class="d-flex flex-wrap gap-2 mt-2"><x-contact-buttons :phone="$customer->phone" /></div>@endif
         </div>
         <div class="d-flex flex-wrap gap-2">
             <x-button variant="secondary" icon="route" :href="route('plan', ['from' => $booking->pickup_location, 'to' => $booking->drop_location ?? $booking->pickup_location,

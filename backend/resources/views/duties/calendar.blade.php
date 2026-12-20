@@ -30,7 +30,50 @@
         </div>
     @endif
 
-    <x-card flush>
+    {{-- Phones: one card per day, clash days in red. Wider screens get the vehicle grid below. --}}
+    @if ($vehicles->isNotEmpty())
+        <div class="d-md-none">
+            @foreach ($days as $day)
+                @php
+                    $trips = $tripsOn($day);
+                    $dayDuties = $duties->flatten(1)->filter(fn ($d) => $onDay(collect([$d]), $day)->isNotEmpty());
+                    $confirmed = $trips->where('status', \App\Domain\Bookings\Enums\BookingStatus::Confirmed)->count();
+                    $clash = $confirmed > $fleet ? 'danger' : ($trips->count() > $fleet ? 'warning' : null);
+                    $isToday = $day->toDateString() === $today;
+                @endphp
+                <section @class(['card mb-2', 'border-danger' => $clash === 'danger', 'border-warning' => $clash === 'warning', 'border-primary' => ! $clash && $isToday])
+                    aria-labelledby="day-{{ $day->toDateString() }}">
+                    <div class="card-body py-2">
+                        <h2 id="day-{{ $day->toDateString() }}" class="h6 d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span>{{ $day->format('D d M') }}@if ($isToday) · Today @endif</span>
+                            @if ($clash === 'danger')<x-status tone="danger" icon="triangle-alert">Clash</x-status>
+                            @elseif ($clash === 'warning')<x-status tone="warning" icon="hourglass">Clash if confirmed</x-status>@endif
+                        </h2>
+                        @if ($clash)
+                            <p class="small text-body-secondary mb-1">{{ $trips->count() }} {{ Str::plural('trip', $trips->count()) }}, {{ $fleet }} {{ Str::plural('vehicle', $fleet) }}. One has to move or go to a partner.</p>
+                        @endif
+                        @forelse ($trips as $trip)
+                            <a href="{{ route('bookings.show', $trip) }}" class="d-flex justify-content-between align-items-center gap-2 py-1 text-reset text-decoration-none border-top">
+                                <span><span class="fw-medium">{{ $trip->route() }}</span><span class="d-block small text-body-secondary">{{ $trip->number }} · {{ $trip->customer->name }}</span></span>
+                                <x-status :tone="$trip->status->tone()" :icon="$trip->status->icon()">{{ $trip->status->label() }}</x-status>
+                            </a>
+                        @empty
+                            @if ($dayDuties->isEmpty())<p class="small text-body-secondary mb-0">Free. {{ $fleet }} {{ Str::plural('vehicle', $fleet) }} available.</p>@endif
+                        @endforelse
+                        @foreach ($dayDuties as $duty)
+                            <a href="{{ route('duties.show', $duty) }}" class="d-flex justify-content-between align-items-center gap-2 py-1 small text-reset text-decoration-none border-top">
+                                <span><x-icon name="bus" /> {{ $duty->vehicle->displayRegistration() }} · {{ $duty->driver->name }}</span>
+                                <x-status :tone="$duty->status->tone()">{{ $duty->status->label() }}</x-status>
+                            </a>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+            <x-button icon="circle-plus" :href="route('bookings.create')" class="w-100 mt-2">Add an enquiry</x-button>
+        </div>
+    @endif
+
+    <x-card flush @class(['d-none d-md-block' => $vehicles->isNotEmpty()])>
         @if ($vehicles->isEmpty())
             <x-empty-state title="No active vehicles" icon="bus">Add a vehicle to plan its trips here.</x-empty-state>
         @else

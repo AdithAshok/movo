@@ -47,6 +47,10 @@
         </div>
     </div>
 
+    @auth
+        @include('layouts.partials.tabbar')
+    @endauth
+
     <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 </body>
 </html>

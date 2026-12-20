@@ -7,7 +7,7 @@
     $waText = 'Track your trip with '.app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->name.' ('.$duty->vehicle->displayRegistration().'): '.$shareUrl;
 @endphp
 @if (in_array($duty->status, TripShares::SHAREABLE, true) || $shareUrl)
-    <x-card title="Live location for passengers" class="mb-4">
+    <x-card title="Live location for passengers" class="mb-4" id="share">
         @error('share')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
         @if ($shareUrl)
             <label for="share-url" class="form-label">Link (shown only now)</label>

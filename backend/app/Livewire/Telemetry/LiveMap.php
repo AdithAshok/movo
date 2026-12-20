@@ -3,6 +3,8 @@
 namespace App\Livewire\Telemetry;
 
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Operations\Enums\DutyStatus;
+use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Gps;
 use App\Domain\Telemetry\Models\Place;
 use App\Domain\Telemetry\Models\VehiclePosition;
@@ -31,6 +33,8 @@ class LiveMap extends Component
             'vehicles' => $vehicles,
             'positions' => $positions,
             'current' => $current,
+            // The running duty, for the driver's name and the Call and Share buttons.
+            'duty' => $current ? Duty::with(['driver', 'booking.stops'])->where('vehicle_id', $current->id)->where('status', DutyStatus::InProgress)->first() : null,
             'fleet' => $this->fleet($vehicles, $positions, $current?->id),
         ]);
     }

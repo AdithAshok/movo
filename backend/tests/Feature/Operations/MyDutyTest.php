@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Domain\Expenses\Models\Expense;
 use App\Domain\Identity\Models\User;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\People\Models\Driver;
@@ -59,6 +60,23 @@ class MyDutyTest extends TestCase
         $this->post("/my/duties/{$other->id}/accept")->assertNotFound();
         // No office pages for a driver.
         $this->get("/duties/{$this->duty->id}")->assertForbidden();
+    }
+
+    public function test_the_driver_gets_their_own_tabs_and_expenses(): void
+    {
+        $this->inOrganization(function () {
+            Expense::factory()->create(['driver_id' => $this->duty->driver_id, 'duty_id' => $this->duty->id, 'description' => 'Walayar toll']);
+            Expense::factory()->create(['driver_id' => Driver::factory()->create()->id, 'description' => 'Someone else\'s fuel']);
+        });
+
+        $this->get('/my/duties')->assertSeeInOrder(['aria-label="Tabs"', 'Duty', 'Enquiry', 'Expenses', 'Me'], false)->assertDontSee('>More<', false);
+        $this->get('/my/expenses')->assertOk()->assertSee('Walayar toll')->assertDontSee('Someone else')
+            ->assertSee('from the duty itself');  // nothing running, so no Add button
+
+        $this->post("/my/duties/{$this->duty->id}/accept");
+        $this->post("/my/duties/{$this->duty->id}/start", $this->startForm())->assertSessionHasNoErrors();
+        $this->get('/my/expenses')->assertSee("/my/duties/{$this->duty->id}?add=expense#add-expense", false);
+        $this->assertMatchesRegularExpression('/id="add-expense"\s+open/', $this->get("/my/duties/{$this->duty->id}?add=expense")->getContent());
     }
 
     public function test_a_user_without_a_driver_record_is_told_why(): void

@@ -29,6 +29,23 @@ class AppShellTest extends TestCase
             ->assertSee('Sign out');
     }
 
+    public function test_phones_get_the_office_tab_bar_and_the_app_can_be_installed(): void
+    {
+        $this->signInWithOrganization();
+
+        $this->get('/')->assertOk()
+            ->assertSeeInOrder(['aria-label="Tabs"', 'Today', 'Calendar', 'Map', 'Bookings', 'More'], false)
+            ->assertSee('<link rel="manifest" href="/manifest.json">', false);
+
+        $manifest = json_decode(file_get_contents(public_path('manifest.json')), true);
+        $this->assertSame('/', $manifest['start_url']);
+        foreach ($manifest['icons'] as $icon) {
+            $this->assertFileExists(public_path($icon['src']));
+        }
+        $this->assertFileExists(public_path('offline.html'));
+        $this->assertStringContainsString('offline.html', file_get_contents(public_path('sw.js')));
+    }
+
     public function test_styleguide_renders_every_component(): void
     {
         $this->get('/styleguide')

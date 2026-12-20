@@ -91,3 +91,8 @@ document.addEventListener('livewire:init', () => {
         });
     });
 });
+
+// Shows public/offline.html instead of the browser's error when the phone has no internet.
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

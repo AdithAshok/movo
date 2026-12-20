@@ -123,6 +123,8 @@ for d in storage/app/private storage/app/public storage/framework/cache/data sto
          storage/framework/views storage/logs bootstrap/cache; do
   install -d -o movo -g movo "$APP_DIR/backend/$d"
 done
+# install -d gives only the last folder to movo; the parents (storage, storage/framework, bootstrap) stay root's.
+chown -R movo:movo "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap"
 chmod 750 "$APP_DIR/backend/storage"   # documents live here; nginx only serves public/
 
 if [ ! -f "$APP_DIR/backend/.env" ]; then

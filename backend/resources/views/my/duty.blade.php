@@ -25,7 +25,7 @@
                 <dd class="mb-2">
                     <span class="fw-medium">{{ $booking->customer->name }}</span>
                     @if ($booking->customer->phone)
-                        <a href="tel:{{ $booking->customer->phone }}" class="btn btn-secondary btn-sm ms-2"><x-icon name="phone" /> Call</a>
+                        <div class="d-flex flex-wrap gap-2 mt-1"><x-contact-buttons :phone="$booking->customer->phone" /></div>
                     @endif
                 </dd>
                 <dt class="small text-body-secondary fw-normal">Pickup</dt>
@@ -111,7 +111,7 @@
                 @endforeach
             </ul>
         @endif
-        <details class="card" @if ($errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt'])) open @endif>
+        <details class="card" id="add-expense" @if (request('add') === 'expense' || $errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt'])) open @endif>
             <summary class="card-body fw-medium">Add an expense (toll, fuel, parking…)</summary>
             <div class="card-body pt-0">
                 <form method="POST" action="{{ route('my.duties.expenses', $duty) }}" enctype="multipart/form-data" novalidate>
