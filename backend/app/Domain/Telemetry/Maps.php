@@ -2,12 +2,14 @@
 
 namespace App\Domain\Telemetry;
 
+use App\Domain\Bookings\Models\Booking;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Models\Place;
 use App\Domain\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -172,6 +174,33 @@ final class Maps
         });
 
         return $eta ? [...$eta, 'at' => CarbonImmutable::createFromTimestamp($eta['at'], 'UTC')] : null;
+    }
+
+    /**
+     * The tracked vehicles by driving time from where each is now to the booking's pickup, and whether each is free
+     * for the trip's dates. One Routes call per vehicle (cached for the hour), so it runs only when asked.
+     *
+     * @return list<array{vehicle: Vehicle, km: float|null, minutes: int|null, seen: CarbonInterface, clash: Duty|null}>
+     */
+    public static function nearest(Booking $booking): array
+    {
+        $vehicles = Vehicle::whereNull('archived_at')->where('lifecycle_status', 'active')
+            ->whereHas('gpsTracker', fn ($q) => $q->where('is_active', true))->get();
+        $positions = Gps::latest($vehicles->modelKeys());
+
+        $rows = $vehicles->filter(fn (Vehicle $v) => $positions->has($v->id))->map(function (Vehicle $v) use ($booking, $positions) {
+            $position = $positions[$v->id];
+            try {
+                $route = self::routes([$position->latitude, $position->longitude], (string) $booking->pickup_location, [], CarbonImmutable::now())[0] ?? null;
+            } catch (RuntimeException) {
+                $route = null;
+            }
+
+            return ['vehicle' => $v, 'km' => $route['km'] ?? null, 'minutes' => $route['minutes'] ?? null, 'seen' => $position->fixed_at,
+                'clash' => Duty::overlapping('vehicle_id', $v->id, $booking->pickup_at, $booking->return_at)];
+        });
+
+        return $rows->sortBy(fn ($r) => [$r['clash'] ? 1 : 0, $r['minutes'] ?? PHP_INT_MAX])->values()->all();
     }
 
     /**

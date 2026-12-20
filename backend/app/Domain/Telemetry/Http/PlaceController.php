@@ -30,6 +30,14 @@ class PlaceController
         return back()->with('status', "Saved “{$place->name}”. GPS pages now show this name.");
     }
 
+    /** Alerts when a vehicle arrives at or leaves this place: on or off. */
+    public function alerts(Place $place): RedirectResponse
+    {
+        $place->update(['alert_on_visit' => ! $place->alert_on_visit]);
+
+        return back()->with('status', $place->alert_on_visit ? "Alerts on: you hear when a vehicle arrives at or leaves “{$place->name}”." : "Alerts off for “{$place->name}”.");
+    }
+
     public function destroy(Place $place): RedirectResponse
     {
         $place->delete();

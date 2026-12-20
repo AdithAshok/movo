@@ -23,6 +23,7 @@
     <x-page-header :title="'Route history · '.$vehicle->displayRegistration()">
         <x-slot:description>{{ $date->format('l, d M Y') }}@if ($isToday) · so far today @endif</x-slot:description>
         <x-slot:actions>
+            @if ($track['points'] !== [])<x-button variant="secondary" icon="download" :href="route('gps.history.csv', [$vehicle, 'date' => $date->toDateString()])">Download (CSV)</x-button>@endif
             <x-button variant="secondary" icon="chart-column" :href="route('gps.report', ['vehicle' => $vehicle->id])">GPS report</x-button>
         </x-slot:actions>
     </x-page-header>

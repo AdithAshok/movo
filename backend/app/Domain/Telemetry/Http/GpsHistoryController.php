@@ -12,7 +12,9 @@ use App\Domain\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Where a vehicle went on a day, and GPS totals per vehicle per day for a period. */
 class GpsHistoryController
@@ -38,6 +40,31 @@ class GpsHistoryController
             'track' => Track::day($vehicle->id, $date),
             'places' => Place::all(),
         ]);
+    }
+
+    /** The day's positions as a spreadsheet: time, place, speed, ignition and km so far. */
+    public function csv(Request $request, Vehicle $vehicle): StreamedResponse
+    {
+        $date = $request->validate(['date' => ['required', 'date_format:Y-m-d']])['date'];
+        $fixes = Track::day($vehicle->id, $date)['playback'];
+        $places = Place::all();
+        $timezone = Track::timezone();
+
+        return response()->streamDownload(function () use ($fixes, $places, $timezone) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");   // BOM so Excel reads place names correctly
+            fputcsv($out, ['Time', 'Latitude', 'Longitude', 'Speed (km/h)', 'Ignition', 'Place', 'Km so far']);
+            $km = 0.0;
+            foreach ($fixes as $i => [$t, $lat, $lng, $speed, $ignition]) {
+                if ($i > 0) {
+                    $km += Places::metres($fixes[$i - 1][1], $fixes[$i - 1][2], $lat, $lng) / 1000;
+                }
+                $place = Places::at($places, $lat, $lng)->name ?? '';
+                fputcsv($out, [CarbonImmutable::createFromTimestamp($t, $timezone)->format('Y-m-d H:i'), $lat, $lng, $speed,
+                    $ignition === null ? '' : ($ignition ? 'On' : 'Off'), preg_match('/^[=+\-@]/', $place) ? "'".$place : $place, round($km, 2)]);
+            }
+            fclose($out);
+        }, Str::slug($vehicle->registration_no)."-route-{$date}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** Places, patterns, use, idling, fuel and driver behaviour of one vehicle over a period. */

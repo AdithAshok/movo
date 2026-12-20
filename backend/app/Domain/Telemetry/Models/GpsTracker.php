@@ -21,6 +21,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_polled_at
  * @property string|null $last_error
  * @property Carbon|null $alerted_at
+ * @property int|null $current_place_id the alerting place the vehicle is in now
+ * @property Carbon|null $idle_alerted_at
+ * @property Carbon|null $silent_alerted_at
  */
 #[UseFactory(GpsTrackerFactory::class)]
 class GpsTracker extends Model
@@ -44,7 +47,8 @@ class GpsTracker extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['credential' => 'encrypted', 'is_active' => 'boolean', 'last_polled_at' => 'datetime', 'alerted_at' => 'datetime'];
+        return ['credential' => 'encrypted', 'is_active' => 'boolean', 'last_polled_at' => 'datetime', 'alerted_at' => 'datetime',
+            'idle_alerted_at' => 'datetime', 'silent_alerted_at' => 'datetime', 'current_place_id' => 'integer'];
     }
 
     /** @return BelongsTo<Vehicle, $this> */

@@ -24,6 +24,30 @@
 
     @can('duties.manage')
         @if ($booking->status->value === 'confirmed')
+            @if (\App\Domain\Telemetry\Maps::enabled() && auth()->user()->can('gps.view'))
+                <div class="border-top p-3" id="nearest">
+                    @if (($nearest ?? null) === null)
+                        <x-button variant="secondary" size="sm" icon="locate-fixed" :href="route('bookings.show', [$booking, 'nearest' => 1]).'#nearest'">Find the nearest vehicles to the pickup</x-button>
+                    @else
+                        <h3 class="h6 fw-bold mb-2">Nearest to {{ $booking->pickup_location }}</h3>
+                        @forelse ($nearest as $row)
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                <span>
+                                    <span class="fw-medium">{{ $row['vehicle']->displayRegistration() }}</span>
+                                    <span class="small text-body-secondary">· seen {{ $row['seen']->diffForHumans() }}</span>
+                                </span>
+                                <span class="d-flex align-items-center gap-2">
+                                    <span class="num small">{{ $row['minutes'] !== null ? number_format($row['km'], 1).' km · '.\App\Domain\Telemetry\Track::duration($row['minutes']).' away' : 'No route found' }}</span>
+                                    @if ($row['clash'])<x-status tone="warning" icon="calendar-x">On {{ $row['clash']->number }}</x-status>@else<x-status tone="success" icon="circle-check">Free</x-status>@endif
+                                </span>
+                            </div>
+                        @empty
+                            <p class="text-body-secondary mb-0">No vehicle with a GPS tracker has a position yet.</p>
+                        @endforelse
+                        <p class="small text-body-secondary mt-2 mb-0">Driving distance and time from where each vehicle is now, by Google, with today's traffic.</p>
+                    @endif
+                </div>
+            @endif
             <form method="POST" action="{{ route('duties.store', $booking) }}" class="border-top p-3" novalidate>
                 @csrf
                 <h3 class="h4">Assign a vehicle and driver</h3>

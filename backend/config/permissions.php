@@ -64,7 +64,7 @@ return [
         ],
         'GPS tracking' => [
             'gps.view' => 'See where vehicles are on the live map',
-            'gps.alerts' => 'Receive alerts when a vehicle moves with no duty running',
+            'gps.alerts' => 'Receive GPS alerts: moving with no duty, arriving at or leaving a place, engine running while parked, tracker not reporting',
             'gps.share' => 'Send passengers a live location link for a trip',
         ],
         'MOVO AI' => [

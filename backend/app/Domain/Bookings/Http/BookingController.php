@@ -13,6 +13,7 @@ use App\Domain\Identity\Phone;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Parties\Models\Party;
 use App\Domain\People\Models\Driver;
+use App\Domain\Telemetry\Maps;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Support\Numbers;
 use Carbon\CarbonImmutable;
@@ -108,7 +109,7 @@ class BookingController
             : "Enquiry {$booking->number} sent for review.");
     }
 
-    public function show(Booking $booking): View
+    public function show(Request $request, Booking $booking): View
     {
         $vehicles = Vehicle::whereNull('archived_at')->where('lifecycle_status', 'active')->orderBy('registration_no')->get();
         $overlaps = $booking->status->isLive() ? $booking->overlapping() : collect();
@@ -121,6 +122,8 @@ class BookingController
             'overlaps' => $overlaps,
             // shortcut: counts confirmed trips that overlap this one, not whether they overlap each other; exact once a fleet has several vehicles busy.
             'taken' => $overlaps->where('status', BookingStatus::Confirmed)->count(),
+            // Asked for with a button: one Google route per tracked vehicle.
+            'nearest' => $request->boolean('nearest') && $request->user()->can('gps.view') && Maps::enabled() ? Maps::nearest($booking) : null,
         ]);
     }
 

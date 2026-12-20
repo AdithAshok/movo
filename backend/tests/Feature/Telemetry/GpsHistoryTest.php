@@ -115,9 +115,13 @@ class GpsHistoryTest extends TestCase
         $this->get(route('gps.history', [$this->winger, 'date' => '2026-11-24']))->assertOk()
             ->assertSee('Route history · KL 18 AJ 8004')->assertSee('data-route-map', false)->assertSee('16.8 km')
             ->assertSee('No duty running')->assertSee('95 km/h')->assertSee('8:01 am');
+        config()->set('services.google_maps.browser_key', null);   // a laptop .env may have one
         $this->get(route('gps.history', [$this->winger, 'date' => '2026-11-24', 'vehicle' => $this->winger->id]))->assertOk()
             ->assertSee('data-playback', false)->assertSee('&quot;playback&quot;:[[', false)   // playback controls and one fix per row
             ->assertDontSee('google-maps-key', false);   // no browser key: the free map
+        $csv = $this->get(route('gps.history.csv', [$this->winger, 'date' => '2026-11-24']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Time,Latitude,Longitude,"Speed (km/h)",Ignition,Place,"Km so far"', $csv);
+        $this->assertStringContainsString('2026-11-24 08:01', $csv);
         config()->set('services.google_maps.browser_key', 'browser-key-1');
         $this->get(route('gps.history', [$this->winger, 'date' => '2026-11-24']))->assertSee('<meta name="google-maps-key" content="browser-key-1">', false);
         $this->get(route('gps.history', [$this->winger, 'date' => '2026-12-31']))->assertOk()->assertSee('Wednesday, 25 Nov 2026');   // no future days

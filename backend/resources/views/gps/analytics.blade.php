@@ -252,10 +252,17 @@
                     @foreach ($places as $place)
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                             <span>{{ $place->name }}@if ($place->is_base) <x-status icon="house">Base</x-status>@endif <span class="small text-body-secondary">· within {{ $place->radius_m }} m</span></span>
-                            <form method="POST" action="{{ route('places.destroy', $place) }}">
-                                @csrf @method('DELETE')
-                                <x-button type="submit" size="sm" variant="ghost" icon="trash-2" :aria-label="'Remove '.$place->name" />
-                            </form>
+                            <div class="d-flex align-items-center gap-1">
+                                <form method="POST" action="{{ route('places.alerts', $place) }}">
+                                    @csrf
+                                    <x-button type="submit" size="sm" :variant="$place->alert_on_visit ? 'primary' : 'secondary'" :icon="$place->alert_on_visit ? 'bell-ring' : 'bell-off'"
+                                        aria-pressed="{{ $place->alert_on_visit ? 'true' : 'false' }}" :title="'Alert when a vehicle arrives at or leaves '.$place->name">{{ $place->alert_on_visit ? 'Alerts on' : 'Alerts off' }}</x-button>
+                                </form>
+                                <form method="POST" action="{{ route('places.destroy', $place) }}">
+                                    @csrf @method('DELETE')
+                                    <x-button type="submit" size="sm" variant="ghost" icon="trash-2" :aria-label="'Remove '.$place->name" />
+                                </form>
+                            </div>
                         </li>
                     @endforeach
                 </ul>

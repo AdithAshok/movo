@@ -22,6 +22,7 @@ return [
     'stale_minutes' => 15,         // no fix for longer: Parked (ignition off) or Not reporting
     'alert_kmh' => 10,             // moving this fast with no duty running sends an alert
     'alert_quiet_minutes' => 60,   // then no repeat for this long
+    'idle_alert_minutes' => 20,    // engine on while standing this long sends an alert (once per stop)
     'km_mismatch_percent' => 10,   // GPS km vs odometer km on a duty
     'speed_limit_kmh' => 80,       // over-speed above this, unless the organisation sets its own on Settings → GPS tracking
     'stop_minutes' => 5,           // standing at least this long ends a trip; shorter is traffic

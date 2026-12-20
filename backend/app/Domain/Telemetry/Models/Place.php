@@ -28,11 +28,11 @@ class Place extends Model
     /** @use HasFactory<PlaceFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'latitude', 'longitude', 'radius_m', 'is_base'];
+    protected $fillable = ['name', 'latitude', 'longitude', 'radius_m', 'is_base', 'alert_on_visit'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['latitude' => 'float', 'longitude' => 'float', 'radius_m' => 'integer', 'is_base' => 'boolean'];
+        return ['latitude' => 'float', 'longitude' => 'float', 'radius_m' => 'integer', 'is_base' => 'boolean', 'alert_on_visit' => 'boolean'];
     }
 }

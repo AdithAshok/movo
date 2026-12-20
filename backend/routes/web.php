@@ -117,7 +117,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::view('insights', 'insights.index')->name('insights.index');
         Route::post('gps/places', [PlaceController::class, 'store'])->name('places.store');
         Route::delete('gps/places/{place}', [PlaceController::class, 'destroy'])->name('places.destroy');
+        Route::post('gps/places/{place}/alerts', [PlaceController::class, 'alerts'])->name('places.alerts');
         Route::get('gps/{vehicle}/history', [GpsHistoryController::class, 'show'])->name('gps.history');
+        Route::get('gps/{vehicle}/history.csv', [GpsHistoryController::class, 'csv'])->name('gps.history.csv');
     });
 
     Route::middleware('can:maintenance.view')->group(function () {
