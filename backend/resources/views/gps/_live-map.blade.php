@@ -3,7 +3,8 @@
     $timezone = app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->timezone;
     $when = fn ($position) => $position->fixed_at->copy()->timezone($timezone)->format('d M, g:i a').' ('.$position->fixed_at->diffForHumans().')';
 @endphp
-<div wire:poll.30s.visible>
+{{-- Not .visible: on phones every part of the map is fixed to the screen, so this box is 0 px tall and never counts as seen. --}}
+<div wire:poll.15s>
     @if ($vehicles->isEmpty())
         <x-card>
             <x-empty-state title="No GPS trackers yet" icon="map-pin">
@@ -65,7 +66,8 @@
                         <span class="map-sheet-icon bg-{{ $bg }}-subtle text-{{ $bg }}-emphasis"><x-icon name="bus" size="22" /></span>
                         <div class="flex-grow-1" style="min-width: 0">
                             <p class="fw-bold mb-0">{{ $current->displayRegistration() }}@if ($current->model) · {{ $current->model }}@endif</p>
-                            <p class="small text-body-secondary mb-0">{{ $label }}@if ($position && $label === 'Moving') {{ $position->speed_kmh }} km/h @endif @if ($position)· {{ $position->fixed_at->diffForHumans(short: true) }}@endif</p>
+                            <p class="small text-body-secondary mb-0">{{ $label }}@if ($position && $label === 'Moving') {{ $position->speed_kmh }} km/h @endif @if ($position)· <span data-ago="{{ $position->fixed_at->timestamp }}">{{ $position->fixed_at->diffForHumans(short: true) }}</span>@endif</p>
+                            @if ($where)<p class="small mb-0 text-truncate"><x-icon name="map-pin" size="14" /> {{ $where }}</p>@endif
                             @if ($duty)<p class="small text-body-secondary mb-0 text-truncate">{{ $duty->driver->name }} · {{ $duty->booking ? Str::afterLast($duty->booking->number, '/').' '.$duty->booking->route() : $duty->number }}</p>@endif
                         </div>
                     </div>
@@ -75,9 +77,9 @@
                     @endphp
                     @if ($phone || $tracker || $current->gpsTracker?->last_error || $duty)
                         <div class="d-flex flex-wrap gap-2">
-                            @if ($phone)<span class="map-tag bg-primary-subtle text-primary-emphasis">Phone ±{{ $phone->accuracy_m }} m · {{ $phone->fixed_at->diffForHumans(short: true) }}</span>
+                            @if ($phone)<span class="map-tag bg-primary-subtle text-primary-emphasis">Phone ±{{ $phone->accuracy_m }} m · <span data-ago="{{ $phone->fixed_at->timestamp }}">{{ $phone->fixed_at->diffForHumans(short: true) }}</span></span>
                             @elseif ($duty)<span class="map-tag">Phone sharing off</span>@endif
-                            @if ($tracker)<span class="map-tag">Tracker · {{ $tracker->fixed_at->diffForHumans(short: true) }}</span>@endif
+                            @if ($tracker)<span class="map-tag">Tracker · <span data-ago="{{ $tracker->fixed_at->timestamp }}">{{ $tracker->fixed_at->diffForHumans(short: true) }}</span></span>@endif
                             @if (\App\Domain\Telemetry\PhoneTracking::apart($phone, $tracker))<span class="map-tag bg-warning-subtle text-warning-emphasis">Phone not in the vehicle?</span>
                             @elseif ($phone && $tracker && $tracker->fixed_at->gt(now()->subMinutes(5)))<span class="map-tag bg-success-subtle text-success-emphasis">Phone in the vehicle</span>@endif
                             @if ($current->gpsTracker?->last_error)<span class="map-tag text-danger-emphasis">Last check failed</span>@endif
@@ -160,7 +162,7 @@
                                 @endif
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Ignition</dt><dd class="col-sm-8">{{ $position->ignition === null ? 'Not reported' : ($position->ignition ? 'On' : 'Off') }}</dd>
                                 <dt class="col-sm-4 fw-medium text-body-secondary">Place</dt>
-                                <dd class="col-sm-8"><span class="num">{{ $position->latitude }}, {{ $position->longitude }}</span> · <a href="{{ Gps::mapUrl($position) }}" target="_blank" rel="noopener">Open in Google Maps</a></dd>
+                                <dd class="col-sm-8">@if ($where){{ $where }} · @endif<span class="num">{{ $position->latitude }}, {{ $position->longitude }}</span> · <a href="{{ Gps::mapUrl($position) }}" target="_blank" rel="noopener">Open in Google Maps</a></dd>
                                 @foreach ($position->extra ?? [] as $key => $reading)
                                     <dt class="col-sm-4 fw-medium text-body-secondary">{{ Str::headline($key) }}</dt><dd class="col-sm-8 num">{{ is_bool($reading) ? ($reading ? 'Yes' : 'No') : $reading }}</dd>
                                 @endforeach

@@ -6,6 +6,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Gps;
+use App\Domain\Telemetry\Maps;
 use App\Domain\Telemetry\Models\Place;
 use App\Domain\Telemetry\Models\VehiclePosition;
 use App\Domain\Telemetry\PhoneTracking;
@@ -70,6 +71,7 @@ class LiveMap extends Component
             'current' => $current,
             'duties' => $duties,
             'duty' => $current ? $duties->get($current->id) : null,
+            'where' => ($at = $current ? $positions->get($current->id) : null) ? Maps::placeName($at->latitude, $at->longitude) : null,
             'fleet' => $this->fleet($shown, $positions, $current?->id),
         ]);
     }
@@ -94,7 +96,7 @@ class LiveMap extends Component
                 [$label, $tone] = Gps::STATES[Gps::state($position)];
 
                 return ['id' => $v->id, 'reg' => $v->displayRegistration(), 'lat' => $position->latitude, 'lng' => $position->longitude,
-                    'label' => Gps::state($position) === 'moving' ? $position->speed_kmh.' km/h' : $label, 'tone' => $tone, 'trail' => $trails->get($v->id, [])];
+                    'label' => Gps::state($position) === 'moving' ? $position->speed_kmh.' km/h' : $label, 'tone' => $tone, 'trail' => $trails->get($v->id, []), 't' => $position->fixed_at->timestamp];
             })->values()->all(),
             'places' => Place::all(['name', 'latitude', 'longitude', 'radius_m'])
                 ->map(fn (Place $p) => ['name' => $p->name, 'lat' => $p->latitude, 'lng' => $p->longitude, 'radius' => $p->radius_m])->all(),

@@ -140,7 +140,8 @@ document.querySelectorAll('[data-fleet-map]').forEach(async (el) => {
         });
     });
     const tone = (name) => color(name === 'neutral' ? '--bs-secondary' : `--bs-${name}`, '#6B7280');
-    let drawn = [];
+    let places = [];
+    const tracks = new Map();   // vehicle id → { arrow, line, tone, at, target, t, frame }
     let fitted = false;
     let selected = null;
     // On phones the vehicle panel covers the bottom of the map: move the view up so the vehicles stay in sight.
@@ -148,20 +149,75 @@ document.querySelectorAll('[data-fleet-map]').forEach(async (el) => {
         const panel = document.querySelector('.map-sheet');
         if (panel && getComputedStyle(panel).position === 'fixed') map.panBy(0, panel.offsetHeight / 2);
     };
+    const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+
+    // A new fix: the arrow drives along the road it took, over the time between the two fixes, so a moving
+    // vehicle looks moving (as in Google Maps) instead of jumping once a minute. It runs a fix behind.
+    const glide = (track, path, before, ms) => {
+        cancelAnimationFrame(track.frame);
+        const legs = path.slice(1).map((p, i) => km(path[i], p));
+        const total = legs.reduce((a, b) => a + b, 0);
+        const step = (now) => {
+            let left = total * Math.min(1, (now - start) / ms);
+            let i = 0;
+            while (i < legs.length - 1 && left > legs[i]) left -= legs[i++];
+            const [a, b] = [path[i], path[i + 1]];
+            const f = legs[i] ? Math.min(1, left / legs[i]) : 1;
+            track.at = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+            track.arrow.move(track.at);
+            if (legs[i]) track.arrow.turn(bearing(a, b));
+            track.line.set([...before, ...path.slice(1, i + 1), track.at]);
+            if (f < 1 || i < legs.length - 1) track.frame = requestAnimationFrame(step);
+        };
+        const start = performance.now();
+        // Too far (a gap in the signal) or a hidden tab: jump straight there.
+        if (!total || total > 3 || document.hidden) ms = 1;
+        track.frame = requestAnimationFrame(step);
+    };
 
     const render = () => {
-        const { vehicles, places, selected: next } = JSON.parse(source.dataset.fleet);
-        drawn.forEach((item) => item.remove());
-        drawn = [
-            ...places.map((p) => map.circle([p.lat, p.lng], p.radius, { color: tone('neutral'), opacity: 0.12, label: p.name })),
-            ...vehicles.flatMap((v) => {
+        const { vehicles, places: shaded, selected: next } = JSON.parse(source.dataset.fleet);
+        places.forEach((item) => item.remove());
+        places = shaded.map((p) => map.circle([p.lat, p.lng], p.radius, { color: tone('neutral'), opacity: 0.12, label: p.name }));
+
+        const shown = new Set(vehicles.map((v) => v.id));
+        tracks.forEach((track, id) => {
+            if (shown.has(id)) return;
+            cancelAnimationFrame(track.frame);
+            track.arrow.remove();
+            track.line.remove();
+            tracks.delete(id);
+        });
+        vehicles.forEach((v) => {
+            const target = [v.lat, v.lng];
+            const label = vehicles.length <= 5 || v.id === next ? `${v.reg} · ${v.label}` : '';
+            let track = tracks.get(v.id);
+            if (track && track.tone !== v.tone) {   // a new state is a new colour: draw it again
+                cancelAnimationFrame(track.frame);
+                track.arrow.remove();
+                track.line.remove();
+                track = null;
+            }
+            if (!track) {
                 const c = tone(v.tone);
-                const trail = v.trail.length > 1 ? [map.line(v.trail, { color: c, weight: 3, opacity: 0.6 })] : [];
-                const arrow = map.vehicle([v.lat, v.lng], { color: c, label: vehicles.length <= 5 || v.id === next ? `${v.reg} · ${v.label}` : '' });
-                if (v.trail.length > 1) arrow.turn(bearing(v.trail[v.trail.length - 2], v.trail[v.trail.length - 1]));
-                return [...trail, arrow];
-            }),
-        ];
+                track = { tone: v.tone, at: target, target, t: v.t, frame: 0,
+                    line: map.line(v.trail, { color: c, weight: 3, opacity: 0.6 }),
+                    arrow: map.vehicle(target, { color: c, label }) };
+                if (v.trail.length > 1) track.arrow.turn(bearing(v.trail[v.trail.length - 2], v.trail[v.trail.length - 1]));
+                tracks.set(v.id, track);
+                return;
+            }
+            track.arrow.label(label);
+            if (v.t <= track.t) return;
+            // The road since the last fix: trail points after it (a phone fix is not in the trail: straight there).
+            let from = -1;
+            for (let i = v.trail.length - 1; i >= 0; i--) if (same(v.trail[i], track.target)) { from = i; break; }
+            const road = from < 0 ? [] : v.trail.slice(from + 1);
+            if (!road.length || !same(road[road.length - 1], target)) road.push(target);
+            glide(track, [track.at, ...road], from < 0 ? v.trail : v.trail.slice(0, from + 1), Math.min(v.t - track.t, 60) * 1000);
+            track.target = target;
+            track.t = v.t;
+        });
 
         const chosen = vehicles.find((v) => v.id === next);
         if (!fitted) {
@@ -169,7 +225,7 @@ document.querySelectorAll('[data-fleet-map]').forEach(async (el) => {
             fitted = true;
             liftAbovePanel();
         } else if (next !== selected && chosen) {
-            map.panTo([chosen.lat, chosen.lng]);   // a vehicle picked in the list
+            map.panTo(tracks.get(chosen.id).at);   // a vehicle picked in the list
             liftAbovePanel();
         }
         selected = next;

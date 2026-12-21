@@ -74,6 +74,7 @@
 
 @can('duties.view')
     <h2 class="m-h2">Running now</h2>
+    <div id="running-now" data-refresh="30">
     @forelse ($running as $duty)
         @php
             $position = $positions->get($duty->vehicle_id);
@@ -90,14 +91,16 @@
                 @endif
             </div>
             @if ($position)
+                @if ($where = \App\Domain\Telemetry\Maps::placeName($position->latitude, $position->longitude))<p class="m-sub text-truncate"><x-icon name="map-pin" size="14" /> {{ $where }}</p>@endif
                 <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <span class="m-tag">Tracker · {{ $position->fixed_at->diffForHumans(short: true) }}</span>
+                    <span class="m-tag">Tracker · <span data-ago="{{ $position->fixed_at->timestamp }}">{{ $position->fixed_at->diffForHumans(short: true) }}</span></span>
                 </div>
             @endif
         </a>
     @empty
         <p class="m-free">No vehicle is on a trip right now.</p>
     @endforelse
+    </div>
 @endcan
 
 @can('bookings.view')

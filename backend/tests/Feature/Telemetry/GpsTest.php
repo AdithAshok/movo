@@ -207,8 +207,29 @@ class GpsTest extends TestCase
 
         $this->assertSame($this->winger->id, $fleet['selected']);
         $this->assertSame([['id' => $this->winger->id, 'reg' => 'KL 18 AJ 8004', 'lat' => 11.3, 'lng' => 75.7, 'label' => '40 km/h', 'tone' => 'success',
-            'trail' => [[11.1, 75.7], [11.2, 75.7], [11.3, 75.7]]]], $fleet['vehicles']);
+            'trail' => [[11.1, 75.7], [11.2, 75.7], [11.3, 75.7]], 't' => now()->subMinute()->timestamp]], $fleet['vehicles']);
         $this->assertSame(['Garage'], array_column($fleet['places'], 'name'));
+    }
+
+    public function test_the_live_map_names_where_the_vehicle_is_asking_google_once_per_area(): void
+    {
+        config(['services.google_maps.key' => 'server-key']);
+        Http::fake([
+            'navilap.com/*' => Http::response('', 406),
+            'maps.googleapis.com/maps/api/geocode/*' => Http::response(['status' => 'OK', 'results' => [
+                ['address_components' => [['long_name' => 'PNP Road', 'types' => ['route']], ['long_name' => 'Puthuppanam', 'types' => ['sublocality_level_1', 'sublocality']]]],
+                ['address_components' => [['long_name' => 'Vadakara', 'types' => ['locality', 'political']]]],
+            ]]),
+        ]);
+        $this->tracker();
+        $this->inOrganization(fn () => VehiclePosition::factory()->create(['vehicle_id' => $this->winger->id, 'fixed_at' => now()->subMinute(), 'latitude' => 11.5937, 'longitude' => 75.588]));
+
+        $this->inOrganization(fn () => Livewire::test(LiveMap::class)->assertSee('Near Puthuppanam, Vadakara')->call('$refresh')->assertSee('Near Puthuppanam, Vadakara'));
+        Http::assertSentCount(1 + Http::recorded(fn ($request) => str_contains($request->url(), 'navilap'))->count());   // the second look came from the cache
+
+        // Inside one of the business's own places: its name, no lookup.
+        $this->inOrganization(fn () => Place::factory()->create(['name' => 'Wenza garage', 'latitude' => 11.5937, 'longitude' => 75.588, 'radius_m' => 200]));
+        $this->inOrganization(fn () => Livewire::test(LiveMap::class)->assertSee('At Wenza garage'));
     }
 
     public function test_the_live_map_shows_tracked_vehicles_to_those_allowed(): void

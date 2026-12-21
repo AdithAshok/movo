@@ -92,6 +92,20 @@ document.addEventListener('livewire:init', () => {
     });
 });
 
+// "49s ago" counts up between refreshes: <span data-ago="unix seconds">, as Carbon's short diffForHumans.
+setInterval(() => document.querySelectorAll('[data-ago]').forEach((el) => {
+    const s = Math.max(1, Math.round(Date.now() / 1000 - el.dataset.ago));
+    if (s < 86400) el.textContent = s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
+}), 1000);
+
+// <div id="…" data-refresh="30">: reloaded from the same page every 30 s while the page is in front.
+document.querySelectorAll('[data-refresh]').forEach((box) => setInterval(async () => {
+    if (document.hidden) return;
+    const html = await fetch(location.href).then((r) => (r.ok && !r.redirected ? r.text() : null)).catch(() => null);
+    const fresh = html && new DOMParser().parseFromString(html, 'text/html').getElementById(box.id);
+    if (fresh) box.innerHTML = fresh.innerHTML;
+}, box.dataset.refresh * 1000));
+
 // Shows public/offline.html instead of the browser's error when the phone has no internet.
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
