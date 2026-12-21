@@ -50,8 +50,9 @@ final class Maps
 
     /**
      * Where a point is, in words: "At <named place>" when it is inside one of the organisation's places, else
-     * "Near <area>, <town>" from Google Geocoding. Cached for 30 days per ~1 km square (2 decimals) to stay in
-     * the free cap, so the name is the area's, not the street's. Null when unknown (no key, Geocoding API off).
+     * "Near <road>, <area>, <taluk>" from Google Geocoding. Cached for 30 days per ~110 m square (3 decimals),
+     * so a parked vehicle costs one lookup and a moving one about one a minute (a fix a minute) while watched.
+     * Null when unknown (no key, Geocoding API off).
      */
     public static function placeName(float $lat, float $lng): ?string
     {
@@ -61,7 +62,7 @@ final class Maps
         if (! self::enabled()) {
             return null;
         }
-        $key = 'maps:area:'.round($lat, 2).','.round($lng, 2);
+        $key = 'maps:road:'.round($lat, 3).','.round($lng, 3);
         $name = Cache::get($key);
         if ($name === null) {
             $response = rescue(fn () => Http::timeout(4)->get('https://maps.googleapis.com/maps/api/geocode/json', [
@@ -70,9 +71,12 @@ final class Maps
             $status = $response?->json('status');
             $parts = collect((array) $response?->json('results', []))->flatMap(fn ($r) => (array) ($r['address_components'] ?? []));
             $pick = fn (array $types) => $parts->first(fn ($c) => array_intersect($types, (array) ($c['types'] ?? [])) !== [])['long_name'] ?? null;
+            // Results come most exact first: the road, then the area, the village and the taluk ("Malliyoor Temple Road, Manjoor, Vaikam").
             $name = implode(', ', array_unique(array_filter([
+                $pick(['route']),
                 $pick(['neighborhood', 'sublocality_level_2', 'sublocality_level_1', 'sublocality']),
-                $pick(['locality', 'administrative_area_level_3', 'administrative_area_level_2']),
+                $pick(['locality']),
+                $pick(['administrative_area_level_4', 'administrative_area_level_3', 'administrative_area_level_2']),
             ])));
             // A refusal (API off, quota) is asked again in 10 minutes, not on every refresh of the map.
             Cache::put($key, $name, in_array($status, ['OK', 'ZERO_RESULTS'], true) ? now()->addDays(30) : now()->addMinutes(10));

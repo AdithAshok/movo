@@ -224,7 +224,7 @@ class GpsTest extends TestCase
         $this->tracker();
         $this->inOrganization(fn () => VehiclePosition::factory()->create(['vehicle_id' => $this->winger->id, 'fixed_at' => now()->subMinute(), 'latitude' => 11.5937, 'longitude' => 75.588]));
 
-        $this->inOrganization(fn () => Livewire::test(LiveMap::class)->assertSee('Near Puthuppanam, Vadakara')->call('$refresh')->assertSee('Near Puthuppanam, Vadakara'));
+        $this->inOrganization(fn () => Livewire::test(LiveMap::class)->assertSee('Near PNP Road, Puthuppanam, Vadakara')->call('$refresh')->assertSee('Near PNP Road, Puthuppanam, Vadakara'));
         Http::assertSentCount(1 + Http::recorded(fn ($request) => str_contains($request->url(), 'navilap'))->count());   // the second look came from the cache
 
         // Inside one of the business's own places: its name, no lookup.
