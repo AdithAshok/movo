@@ -62,6 +62,8 @@ class MyDutyController
         return view('my.expenses', [
             'expenses' => Expense::with('duty')->where('driver_id', $driver->id)->latest('spent_on')->latest('id')->limit(50)->get(),
             'running' => Duty::where('driver_id', $driver->id)->where('status', DutyStatus::InProgress)->first(),
+            'recent' => Duty::with('booking.stops')->where('driver_id', $driver->id)->where('status', DutyStatus::Completed)
+                ->where('actual_end_at', '>', now()->subDays(self::LATE_BILL_DAYS))->latest('actual_end_at')->get(),
         ]);
     }
 
@@ -135,22 +137,38 @@ class MyDutyController
         return to_route('my.duties.show', $duty)->with('status', "Duty finished: {$duty->kilometres()} km. Thank you.");
     }
 
-    /** Toll, fuel, parking... during or just after the duty; the office approves it. */
+    /**
+     * Toll, fuel, parking... during the duty, or a forgotten bill up to LATE_BILL_DAYS after it ended (with the
+     * day it was paid). Always waits for the office's approval.
+     */
     public function expense(Request $request, Duty $duty): RedirectResponse
     {
         $this->ensureOwn($request, $duty);
-        if ($duty->status === DutyStatus::Completed) {
-            throw ValidationException::withMessages(['duty' => 'This trip has ended. Ask the office to add the expense.']);
+        if ($duty->status === DutyStatus::Completed && ! self::takesLateBills($duty)) {
+            throw ValidationException::withMessages(['duty' => 'This trip ended more than '.self::LATE_BILL_DAYS.' days ago. Ask the office to add the expense.']);
         }
-        if ($duty->status !== DutyStatus::InProgress) {
+        if (! in_array($duty->status, [DutyStatus::InProgress, DutyStatus::Completed], true)) {
             throw ValidationException::withMessages(['duty' => 'Add expenses once the duty has started.']);
         }
-        $data = $request->validate(Expenses::rules(), Expenses::messages());
+        $today = app(CurrentOrganization::class)->today();
+        $late = $duty->status === DutyStatus::Completed;
+        $timezone = app(CurrentOrganization::class)->get()->timezone;
+        $data = $request->validate([...Expenses::rules(), 'spent_on' => [Rule::requiredIf($late), 'nullable', 'date',
+            'after_or_equal:'.$duty->actual_start_at?->copy()->timezone($timezone)->toDateString(), 'before_or_equal:'.$today->toDateString()]],
+            Expenses::messages() + ['spent_on.required' => 'Which day was it paid?', 'spent_on.after_or_equal' => 'Pick a day of this trip.', 'spent_on.before_or_equal' => 'The day cannot be in the future.']);
 
-        Expenses::record([...$data, 'spent_on' => app(CurrentOrganization::class)->today()->toDateString(),
+        Expenses::record([...$data, 'spent_on' => $late ? $data['spent_on'] : $today->toDateString(),
             'vehicle_id' => $duty->vehicle_id, 'duty_id' => $duty->id, 'driver_id' => $duty->driver_id], $request->file('receipt'), $request->user());
 
-        return to_route('my.duties.show', $duty)->with('status', 'Expense sent to the office for approval.');
+        return to_route('my.duties.show', $duty)->with('status', $late ? 'Bill sent to the office for approval. It shows as added after the trip.' : 'Expense sent to the office for approval.');
+    }
+
+    /** A driver may still send a forgotten bill for this many days after the trip ends. */
+    public const LATE_BILL_DAYS = 14;
+
+    public static function takesLateBills(Duty $duty): bool
+    {
+        return $duty->status === DutyStatus::Completed && $duty->actual_end_at?->gt(now()->subDays(self::LATE_BILL_DAYS));
     }
 
     /** The notice about sharing the phone's location on duty, with Agree or Withdraw. */

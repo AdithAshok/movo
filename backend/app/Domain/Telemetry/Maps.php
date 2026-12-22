@@ -86,6 +86,27 @@ final class Maps
     }
 
     /**
+     * Where an address is, from Google Geocoding (India). Cached 30 days; null when not found or no key.
+     *
+     * @return array{lat: float, lng: float}|null
+     */
+    public static function geocode(string $address): ?array
+    {
+        if (! self::enabled() || trim($address) === '') {
+            return null;
+        }
+
+        return Cache::remember('maps:geo:'.md5(mb_strtolower(trim($address))), now()->addDays(30), function () use ($address) {
+            $response = rescue(fn () => Http::timeout(6)->get('https://maps.googleapis.com/maps/api/geocode/json', [
+                'address' => $address, 'region' => 'in', 'components' => 'country:IN', 'key' => (string) config('services.google_maps.key'),
+            ]), null, false);
+            $location = $response?->json('results.0.geometry.location');
+
+            return is_array($location) ? ['lat' => (float) $location['lat'], 'lng' => (float) $location['lng']] : null;
+        });
+    }
+
+    /**
      * Driving routes from $from to $to through $stops (place names, or [lat, lng] for a vehicle's position).
      * Alternatives come only without stops (a Routes API rule). Cached by the places and the departure hour.
      *

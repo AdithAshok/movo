@@ -61,8 +61,51 @@
                     @endif
                 </dl>
             </x-card>
-            @can('activity.view')
-                <x-card title="History"><x-audit-trail :subject="$expense" /></x-card>
+            @can('expenses.approve')
+                @if ($status !== ExpenseStatus::Rejected && ! $expense->invoice_id)
+                    @php $val = fn (string $f, $default) => old($f, $default); @endphp
+                    <details class="m-fold" id="change" @if ($errors->hasAny(['category', 'amount', 'spent_on', 'paid_by', 'paid_from_account_id', 'litres'])) open @endif>
+                        <summary>Change this expense</summary>
+                        <div class="m-fold-body">
+                            <p class="small text-body-secondary">For a wrong amount, date or who paid. @if ($status === ExpenseStatus::Approved)The books are corrected: the old entry is reversed and the new one posted, so the driver's account follows.@endif</p>
+                            <form method="POST" action="{{ route('expenses.update', $expense) }}" novalidate>
+                                @csrf
+                                @method('PUT')
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <x-input name="category" label="What for?" type="select" required>
+                                            @foreach (\App\Domain\Expenses\Enums\ExpenseCategory::options() as $value => $label)
+                                                <option value="{{ $value }}" @selected($val('category', $expense->category->value) === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </x-input>
+                                    </div>
+                                    <div class="col-sm-6"><x-input name="amount" label="Amount" prefix="₹" inputmode="decimal" class="num" required :value="Money::toInput($expense->amount_minor)" /></div>
+                                    <div class="col-sm-6"><x-input name="spent_on" label="Date" type="date" required :value="$expense->spent_on->toDateString()" /></div>
+                                    <div class="col-sm-6"><x-input name="litres" label="Litres" inputmode="decimal" class="num" :value="$expense->litres" help="Only for fuel." /></div>
+                                    <div class="col-sm-6">
+                                        <x-input name="paid_by" label="Paid by" type="select" required>
+                                            @foreach (Expense::PAID_BY as $value => $label)
+                                                <option value="{{ $value }}" @selected($val('paid_by', $expense->paid_by) === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </x-input>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <x-input name="paid_from_account_id" label="Paid from (office paid)" type="select">
+                                            <option value="">—</option>
+                                            @foreach ($moneyAccounts as $account)
+                                                <option value="{{ $account->id }}" @selected((string) $val('paid_from_account_id', $expense->paid_from_account_id) === (string) $account->id)>{{ $account->name }}</option>
+                                            @endforeach
+                                        </x-input>
+                                    </div>
+                                </div>
+                                <x-input name="description" label="Note" :value="$expense->description" />
+                                <input type="hidden" name="billable" value="0">
+                                <x-checkbox name="billable" label="Charge the customer at actuals" :checked="(bool) old('billable', $expense->billable)" />
+                                <x-button type="submit" variant="secondary" icon="pencil">Save changes</x-button>
+                            </form>
+                        </div>
+                    </details>
+                @endif
             @endcan
         </div>
         <div class="col-lg-6">
@@ -83,6 +126,12 @@
             </x-card>
         </div>
     </div>
+    @can('activity.view')
+        <details class="m-fold mt-4" data-lazy="{{ route('history.show', ['expense', $expense->id]) }}">
+            <summary>History</summary>
+            <div class="m-fold-body"><p class="lazy-wait">Loading…</p></div>
+        </details>
+    @endcan
 
     @can('expenses.approve')
         @if ($status === ExpenseStatus::Submitted && $expense->paid_by === 'office')

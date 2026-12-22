@@ -7,6 +7,7 @@ use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Models\JournalLine;
+use App\Domain\Operations\Models\Duty;
 use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Support\Money;
@@ -53,12 +54,15 @@ class DriverAccountController
             'account_id' => ['required', Rule::exists('accounts', 'id')->where('organization_id', $this->current->require())->whereNotNull('money_kind')],
             'moved_on' => ['required', 'date', 'before_or_equal:'.$this->current->today()->toDateString()],
             'note' => ['nullable', 'string', 'max:255'],
+            'duty_id' => ['nullable', Rule::exists('duties', 'id')->where('organization_id', $this->current->require())],
         ], ['moved_on.before_or_equal' => 'The date cannot be in the future.', 'account_id.required' => 'Choose the money account.']);
         $amount = Money::toMinor($data['amount']) ?: throw ValidationException::withMessages(['amount' => 'Enter an amount in rupees, for example 1500.']);
+        $duty = isset($data['duty_id']) ? Duty::findOrFail($data['duty_id']) : null;
 
-        DriverAccounts::move($driver, $data['direction'], $amount, Account::findOrFail($data['account_id']), substr($data['moved_on'], 0, 10), $data['note'] ?? null, $data['token'], $request->user());
+        DriverAccounts::move($driver, $data['direction'], $amount, Account::findOrFail($data['account_id']), substr($data['moved_on'], 0, 10), $data['note'] ?? null, $data['token'], $request->user(), $duty);
 
-        return to_route('money.drivers.show', $driver)->with('status', ($data['direction'] === 'pay' ? 'Paid ' : 'Received ').Money::format($amount).'.');
+        return ($duty ? to_route('duties.show', $duty) : to_route('money.drivers.show', $driver))
+            ->with('status', ($data['direction'] === 'pay' ? 'Paid ' : 'Received ').Money::format($amount).'.');
     }
 
     /** Undo a payment or handover entered by mistake (reversed, never deleted). Trip pay and receipts are changed at their source. */

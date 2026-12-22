@@ -71,7 +71,7 @@
             <section class="m-card mb-3" aria-labelledby="end-title">
                 <div>
                     <h2 id="end-title" class="fs-6 fw-bold mb-0">End the duty</h2>
-                    <p class="m-sub">Started {{ $at($duty->actual_start_at) }} at {{ number_format($duty->startReading->reading_km) }} km.</p>
+                    <p class="m-sub">Started {{ $at($duty->actual_start_at) }} at {{ number_format((int) $duty->startReading?->reading_km) }} km.</p>
                 </div>
                 @include('my._odometer')
                 <x-input name="customer_ack_name" label="Customer's name" required help="Show the customer the km and ask for their name." />
@@ -81,10 +81,29 @@
         </form>
 
     @elseif ($status === DutyStatus::Completed)
-        <section class="m-card">
-            <p class="m-sub mt-0">Finished {{ $at($duty->actual_end_at) }}</p>
-            <p class="m-title mt-0">{{ number_format((int) $duty->kilometres()) }} km</p>
+        @php $mine = \App\Domain\Reports\TripAccount::for($duty)['driver']; @endphp
+        <section class="m-card mb-3" aria-labelledby="done-title">
+            <h2 id="done-title" class="fs-6 fw-bold mb-0">Trip done · {{ number_format((int) $duty->kilometres()) }} km</h2>
+            <div class="m-info">
+                <div><p>Started</p><p>{{ $at($duty->actual_start_at) }}</p></div>
+                <div><p>Ended</p><p>{{ $at($duty->actual_end_at) }}</p></div>
+            </div>
+            @if ($mine)
+                @php $money = fn (int $m) => \App\Support\Money::format(abs($m)); @endphp
+                <dl class="m-kv">
+                    <div><dt>Your pay for this trip</dt><dd>{{ $money($mine['pay']) }}</dd></div>
+                    <div><dt>Your bills (approved)</dt><dd>{{ $money($mine['bills']) }}</dd></div>
+                    @if ($mine['collected'])<div><dt>Customer money you collected</dt><dd>−{{ $money($mine['collected']) }}</dd></div>@endif
+                    @if ($mine['paid'])<div><dt>{{ $mine['paid'] > 0 ? 'Paid to you' : 'You handed over' }}</dt><dd>{{ $mine['paid'] > 0 ? '−' : '+' }}{{ $money($mine['paid']) }}</dd></div>@endif
+                    <div class="is-total"><dt>{{ $mine['balance'] < 0 ? 'The office owes you' : ($mine['balance'] > 0 ? 'You hand over' : 'All settled') }}</dt><dd>{{ $money($mine['balance']) }}</dd></div>
+                </dl>
+                @if ($mine['waiting_count'])<p class="m-sub mt-0">{{ $money($mine['waiting']) }} in bills waits for the office's approval.</p>@endif
+            @endif
         </section>
+    @endif
+
+    @if ($booking && $status !== DutyStatus::Completed)
+        @include('partners._near', ['partners' => \App\Domain\Parties\Partners::forBooking($booking), 'title' => 'Hotels and restaurants we know on this trip'])
     @endif
 
     <div class="mt-4">@include('gps._share', ['storeRoute' => 'my.duties.share', 'offRoute' => 'my.duties.unshare'])</div>
@@ -104,12 +123,14 @@
                 @endforeach
             </ul>
         @endif
-        @if ($status === DutyStatus::Completed)
-            <p class="m-free">This trip has ended. Anything to change or add now goes through the office.</p>
+        @php $late = $status === DutyStatus::Completed; @endphp
+        @if ($late && ! \App\Domain\Operations\Http\MyDutyController::takesLateBills($duty))
+            <p class="m-free">This trip ended more than {{ \App\Domain\Operations\Http\MyDutyController::LATE_BILL_DAYS }} days ago. Anything to change or add now goes through the office.</p>
         @else
-        <details class="card" id="add-expense" @if (request('add') === 'expense' || $errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt', 'receipt.*'])) open @endif>
-            <summary class="card-body fw-medium">Add an expense (toll, fuel, parking…)</summary>
-            <div class="card-body pt-0">
+        <details class="m-fold" id="add-expense" @if (request('add') === 'expense' || $errors->hasAny(['category', 'amount', 'litres', 'paid_by', 'receipt', 'receipt.*', 'spent_on'])) open @endif>
+            <summary>{{ $late ? 'Forgot a bill? Add it' : 'Add an expense (toll, fuel, parking…)' }}</summary>
+            <div class="m-fold-body">
+                @if ($late)<p class="m-sub mt-0 mb-3">Up to {{ \App\Domain\Operations\Http\MyDutyController::LATE_BILL_DAYS }} days after the trip. The office sees it marked "added after the trip" and approves it.</p>@endif
                 <form method="POST" action="{{ route('my.duties.expenses', $duty) }}" enctype="multipart/form-data" novalidate>
                     @csrf
                     <x-input name="category" label="What for?" type="select" required>
@@ -119,6 +140,10 @@
                         @endforeach
                     </x-input>
                     <x-input name="amount" label="Amount" prefix="₹" inputmode="decimal" class="form-control-lg num" required />
+                    @if ($late)
+                        <x-input name="spent_on" label="Day paid" type="date" required :value="$duty->actual_end_at->copy()->timezone($timezone)->toDateString()"
+                            :min="$duty->actual_start_at->copy()->timezone($timezone)->toDateString()" :max="now($timezone)->toDateString()" />
+                    @endif
                     <x-input name="litres" label="Litres" inputmode="decimal" class="num" help="Only for fuel." />
                     <x-checkbox name="full_tank" label="Filled the tank to full" :checked="(bool) old('full_tank')" />
                     <fieldset class="mb-3">

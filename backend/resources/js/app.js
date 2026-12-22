@@ -106,6 +106,24 @@ document.querySelectorAll('[data-refresh]').forEach((box) => setInterval(async (
     if (fresh) box.innerHTML = fresh.innerHTML;
 }, box.dataset.refresh * 1000));
 
+// Parts that load only when wanted, to keep phone pages light: <details data-lazy="url"> fetches its body the
+// first time it is opened; any other [data-lazy] box loads when it is on screen (desktop-only parts never load on phones).
+function loadLazy(box) {
+    if (box.dataset.lazyState) return;
+    box.dataset.lazyState = 'loading';
+    const body = box.querySelector(':scope > .m-fold-body') || box;
+    fetch(box.dataset.lazy, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(new Error(String(r.status)))))
+        .then((html) => { body.innerHTML = html; box.dataset.lazyState = 'done'; })
+        .catch(() => { delete box.dataset.lazyState; body.innerHTML = '<p class="lazy-wait">Could not load. Close and open it again.</p>'; });
+}
+document.addEventListener('toggle', (event) => {
+    if (event.target.matches?.('details[data-lazy]') && event.target.open) loadLazy(event.target);
+}, true);
+document.querySelectorAll('[data-lazy]').forEach((box) => {
+    if (box.tagName === 'DETAILS' ? box.open : box.offsetParent !== null) loadLazy(box);
+});
+
 // Shows public/offline.html instead of the browser's error when the phone has no internet.
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

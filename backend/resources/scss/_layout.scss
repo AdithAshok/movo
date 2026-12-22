@@ -532,3 +532,54 @@ a.m-tile:hover { text-decoration: none; filter: brightness(.97); }
     td:first-child { padding-left: 0 !important; font-size: 1rem; }
   }
 }
+
+// Chip row for switching a list (Bookings / Trips, Completed / Running, Hotels / Restaurants); scrolls sideways on phones.
+.m-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; margin-bottom: 1rem; }
+.m-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--movo-border);
+  border-radius: 999px;
+  background: var(--movo-surface);
+  color: var(--movo-text);
+  font-size: .8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  &:hover { border-color: var(--movo-primary); color: var(--movo-text); }
+  &.active { border-color: #0B1230; background: #0B1230; color: #fff; font-weight: 600; }
+  .badge { font-size: .6875rem; }
+}
+html[data-bs-theme="dark"] .m-chip.active { border-color: var(--movo-primary); background: var(--movo-primary); }
+
+// A list of cards with their own buttons (hotels, approvals, trips).
+.m-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.m-row-card { padding: 12px 14px; background: var(--movo-surface); border: 1px solid var(--movo-border); border-radius: 14px; }
+a.m-row-card { display: block; color: inherit; text-decoration: none; &:hover { border-color: var(--movo-primary); color: inherit; } }
+
+// Money and figures as label / value rows (trip account).
+.m-kv { display: grid; gap: 0; margin: 0; }
+.m-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-top: 1px solid var(--movo-border); }
+.m-kv > div:first-child { border-top: 0; }
+.m-kv dt { font-weight: 400; color: var(--movo-text-2); }
+.m-kv dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.m-kv .is-total { border-top: 2px solid var(--movo-border); font-weight: 700; dt { color: var(--movo-text); font-weight: 700; } }
+
+// Sections that load when opened (data-lazy): a quiet placeholder while they come.
+.lazy-wait { padding: 12px 0; color: var(--movo-text-3); font-size: .875rem; }
+details.m-fold { border: 1px solid var(--movo-border); border-radius: 14px; background: var(--movo-surface); margin-bottom: 12px; }
+details.m-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; font-weight: 600; cursor: pointer; list-style: none; }
+details.m-fold > summary::-webkit-details-marker { display: none; }
+details.m-fold > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--movo-text-3); border-bottom: 2px solid var(--movo-text-3); transform: rotate(45deg); transition: transform .15s; }
+details.m-fold[open] > summary::after { transform: rotate(-135deg); }
+details.m-fold > .m-fold-body { padding: 0 14px 14px; }
+@media (prefers-reduced-motion: reduce) { details.m-fold > summary::after { transition: none; } }
+
+// Phones: a page with three or more actions puts them on their own row under the title.
+@include media-breakpoint-down(md) {
+  .page-header:has(> div + div > :nth-child(3)) { flex-wrap: wrap; align-items: flex-start; }
+  .page-header:has(> div + div > :nth-child(3)) > div + div { width: 100%; }
+}

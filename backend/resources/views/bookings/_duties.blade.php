@@ -14,7 +14,13 @@
                     <div>
                         <a href="{{ route('duties.show', $duty) }}" class="fw-medium">{{ $duty->number }}</a>
                         <span class="text-body-secondary">· {{ $duty->vehicle->displayRegistration() }} · {{ $duty->driver->name }}</span>
-                        <div class="small text-body-secondary">{{ $duty->planned_start_at->copy()->timezone($timezone)->format('d M H:i') }} – {{ $duty->planned_end_at->copy()->timezone($timezone)->format('d M H:i') }}</div>
+                        @if ($duty->actual_start_at)
+                            <div class="small">Started {{ $duty->actual_start_at->copy()->timezone($timezone)->format('D d M, H:i') }}@if ($duty->actual_end_at) · ended {{ $duty->actual_end_at->copy()->timezone($timezone)->format('D d M, H:i') }}@endif
+                                @if ($duty->kilometres() !== null) · <span class="num fw-medium">{{ number_format($duty->kilometres()) }} km</span>@endif</div>
+                            <a href="{{ route('duties.show', $duty) }}#account" class="small">Trip sheet, bills and driver account</a>
+                        @else
+                            <div class="small text-body-secondary">Planned {{ $duty->planned_start_at->copy()->timezone($timezone)->format('d M H:i') }} – {{ $duty->planned_end_at->copy()->timezone($timezone)->format('d M H:i') }}</div>
+                        @endif
                     </div>
                     <x-status :tone="$duty->status->tone()" :icon="$duty->status->icon()">{{ $duty->status->label() }}</x-status>
                 </li>
@@ -48,9 +54,11 @@
                     @endif
                 </div>
             @endif
-            <form method="POST" action="{{ route('duties.store', $booking) }}" class="border-top p-3" novalidate>
+            @php $folded = $booking->duties->isNotEmpty() && ! $errors->hasAny(['assignment', 'warnings', 'vehicle_id', 'driver_id', 'planned_start_at', 'planned_end_at', 'driver_pay']); @endphp
+            <details class="border-top" @unless ($folded) open @endunless>
+            <summary class="p-3 fw-medium">{{ $booking->duties->isEmpty() ? 'Assign a vehicle and driver' : 'Assign another vehicle or driver' }}</summary>
+            <form method="POST" action="{{ route('duties.store', $booking) }}" class="px-3 pb-3" novalidate>
                 @csrf
-                <h3 class="h4">Assign a vehicle and driver</h3>
                 @if ($errors->has('assignment'))
                     <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach ($errors->get('assignment') as $message)<li>{{ $message }}</li>@endforeach</ul></div>
                 @endif
@@ -91,6 +99,7 @@
                 </div>
                 <x-button type="submit" icon="user">Assign</x-button>
             </form>
+            </details>
         @endif
     @endcan
 </x-card>

@@ -2,7 +2,7 @@
     use App\Domain\Identity\Phone;
     use App\Domain\Operations\Enums\DutyStatus;
     $timezone = app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->timezone;
-    $at = fn ($value) => $value?->copy()->timezone($timezone)->format('d M Y, H:i');
+    $at = fn ($value) => $value?->copy()->timezone($timezone)->format('D d M Y, H:i');
     $nowLocal = now($timezone)->format('Y-m-d\TH:i');
     $booking = $duty->booking;
     $status = $duty->status;
@@ -42,6 +42,99 @@
 
     <div class="row g-4">
         <div class="col-lg-6">
+            @php
+                $started = $duty->actual_start_at;
+                $ended = $duty->actual_end_at;
+                $minutes = $started && $ended ? (int) $started->diffInMinutes($ended) : null;
+                $gpsKm = \App\Domain\Telemetry\Gps::dutyKm($duty);
+            @endphp
+            <x-card title="Trip sheet" class="mb-4" id="sheet">
+                @if ($started)
+                    <dl class="m-kv">
+                        <div><dt>Started</dt><dd>{{ $at($started) }}</dd></div>
+                        <div><dt>Ended</dt><dd>{{ $ended ? $at($ended) : 'Still running' }}</dd></div>
+                        @if ($minutes !== null)<div><dt>Took</dt><dd>{{ \App\Domain\Telemetry\Track::duration($minutes) }}@if ($duty->booking && ($days = $duty->booking->days($timezone)) > 1) · {{ $days }} days @endif</dd></div>@endif
+                        @foreach (['Odometer at start' => $duty->startReading, 'Odometer at end' => $duty->endReading] as $label => $reading)
+                            @if ($reading)
+                                <div><dt>{{ $label }}</dt><dd><span class="num">{{ \Illuminate\Support\Number::format($reading->reading_km, locale: 'en_IN') }} km</span>
+                                    @if ($reading->photo_path) · <a href="{{ route('duties.photo', [$duty, $reading]) }}" target="_blank" rel="noopener">photo</a>@endif</dd></div>
+                            @endif
+                        @endforeach
+                        @if ($duty->kilometres() !== null)<div class="is-total"><dt>Distance</dt><dd>{{ \Illuminate\Support\Number::format($duty->kilometres(), locale: 'en_IN') }} km</dd></div>@endif
+                        @if ($gpsKm !== null)
+                            <div><dt>GPS distance</dt><dd><span class="num">{{ \Illuminate\Support\Number::format($gpsKm, locale: 'en_IN') }} km</span></dd></div>
+                        @endif
+                        @if ($duty->customer_ack_name)<div><dt>Signed by</dt><dd>{{ $duty->customer_ack_name }}</dd></div>@endif
+                    </dl>
+                    @if ($gpsKm !== null && \App\Domain\Telemetry\Gps::kmMismatch($gpsKm, $duty->kilometres()))
+                        <p class="mt-2 mb-0"><x-status tone="warning" icon="triangle-alert">GPS differs from the odometer by more than {{ config('gps.km_mismatch_percent') }}%</x-status></p>
+                    @endif
+                    @if ($gpsKm !== null)<p class="small text-body-secondary mt-2 mb-0">GPS km is counted by the tracker; the odometer stays the figure for billing.</p>@endif
+                    @php
+                        // The trip in a few lines for the customer on WhatsApp: when, how far, extras at actuals.
+                        $extras = $duty->expenses->where('status', \App\Domain\Expenses\Enums\ExpenseStatus::Approved)->where('billable', true)->sum('amount_minor');
+                        $summary = implode("\n", array_filter([
+                            ($booking ? $booking->number.': '.$booking->route() : $duty->number),
+                            'Started '.$at($started).($ended ? ', ended '.$at($ended) : ''),
+                            $duty->kilometres() !== null ? number_format($duty->kilometres()).' km' : null,
+                            $extras ? 'Toll, parking and permits at actuals: '.\App\Support\Money::format((int) $extras) : null,
+                            'Thank you for travelling with '.app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->name.'.',
+                        ]));
+                    @endphp
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        @can('gps.view')
+                            <x-button size="sm" variant="secondary" icon="route" :href="route('gps.history', [$duty->vehicle, 'date' => $started->copy()->timezone($timezone)->toDateString()])">Route on the map</x-button>
+                        @endcan
+                        @if ($ended && $booking?->customer->phone)
+                            <x-button size="sm" variant="secondary" icon="message-circle" target="_blank" rel="noopener"
+                                :href="'https://wa.me/'.ltrim($booking->customer->phone, '+').'?text='.rawurlencode($summary)">Send trip summary</x-button>
+                        @endif
+                    </div>
+                @else
+                    <p class="text-body-secondary mb-0">Planned {{ $at($duty->planned_start_at) }} – {{ $at($duty->planned_end_at) }}. Times and km show here once the driver starts.</p>
+                @endif
+            </x-card>
+
+            @can('money.view')
+                @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
+                    @include('duties._account')
+                @endif
+            @endcan
+            @canany(['expenses.view', 'expenses.manage'])
+                <x-card title="Expenses" class="mb-4" flush>
+                    @if ($duty->expenses->isEmpty())
+                        <p class="text-body-secondary px-3 py-3 mb-0">No expenses recorded for this duty.</p>
+                    @else
+                        <ul class="list-group list-group-flush">
+                            @foreach ($duty->expenses as $expense)
+                                <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <span>
+                                        @can('expenses.view')<a href="{{ route('expenses.show', $expense) }}">{{ $expense->category->label() }}</a>@else{{ $expense->category->label() }}@endcan
+                                        <span class="small text-body-secondary">· {{ $expense->paid_by === 'driver' ? 'driver paid' : 'office paid' }}@if ($expense->billable) · charge customer @endif</span>
+                                    </span>
+                                    <span class="d-flex align-items-center gap-2">
+                                        <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span>
+                                        <x-status :tone="$expense->status->tone()" :icon="$expense->status->icon()">{{ $expense->status->label() }}</x-status>
+                                        @if ($duty->actual_end_at && $expense->created_at->gt($duty->actual_end_at) && $expense->submitted_by === $duty->driver->user_id)<span class="m-tag">Driver added after the trip</span>@endif
+                                    </span>
+                                </li>
+                            @endforeach
+                            <li class="list-group-item d-flex justify-content-between fw-semibold">
+                                <span>Total (not rejected)</span>
+                                <span class="num">{{ \App\Support\Money::format($duty->expenses->where('status', '!=', \App\Domain\Expenses\Enums\ExpenseStatus::Rejected)->sum('amount_minor')) }}</span>
+                            </li>
+                        </ul>
+                    @endif
+                    @can('expenses.manage')
+                        <div class="px-3 py-3 border-top d-flex flex-wrap gap-2">
+                            <x-button variant="secondary" size="sm" icon="plus" :href="route('expenses.create', ['duty' => $duty->id])">Add expense</x-button>
+                            @if ($duty->expenses->contains('status', \App\Domain\Expenses\Enums\ExpenseStatus::Submitted))
+                                <span class="small text-body-secondary align-self-center">Open a bill to approve, reject or change it.</span>
+                            @endif
+                        </div>
+                    @endcan
+                </x-card>
+            @endcanany
             <x-card title="Trip" class="mb-4">
                 <dl class="row mb-0">
                     @if ($booking)
@@ -66,7 +159,7 @@
                 </dl>
                 @can('duties.manage')
                     @if ($status !== DutyStatus::Cancelled)
-                        <details class="mt-3" @if ($errors->has('driver_pay')) open @endif>
+                        <details class="mt-3" id="pay" @if ($errors->has('driver_pay') || request('pay')) open @endif>
                             <summary>Change driver pay</summary>
                             <form method="POST" action="{{ route('duties.pay', $duty) }}" class="d-flex flex-wrap align-items-start gap-2 mt-2" novalidate>
                                 @csrf
@@ -80,38 +173,6 @@
                 @endcan
             </x-card>
 
-            <x-card title="Odometer">
-                <dl class="row mb-0">
-                    @foreach (['Start' => $duty->startReading, 'End' => $duty->endReading] as $label => $reading)
-                        <dt class="col-sm-4 fw-medium text-body-secondary">{{ $label }}</dt>
-                        <dd class="col-sm-8">
-                            @if ($reading)
-                                <span class="num">{{ \Illuminate\Support\Number::format($reading->reading_km, locale: 'en_IN') }} km</span>
-                                <span class="small text-body-secondary">· {{ $at($reading->read_at) }}</span>
-                                @if ($reading->photo_path) · <a href="{{ route('duties.photo', [$duty, $reading]) }}" target="_blank" rel="noopener">photo</a>@endif
-                            @else
-                                —
-                            @endif
-                        </dd>
-                    @endforeach
-                    @if ($duty->kilometres() !== null)
-                        <dt class="col-sm-4 fw-medium text-body-secondary">Distance</dt><dd class="col-sm-8 fw-semibold">{{ \Illuminate\Support\Number::format($duty->kilometres(), locale: 'en_IN') }} km</dd>
-                    @endif
-                    @php $gpsKm = \App\Domain\Telemetry\Gps::dutyKm($duty); @endphp
-                    @if ($gpsKm !== null)
-                        <dt class="col-sm-4 fw-medium text-body-secondary">GPS distance</dt>
-                        <dd class="col-sm-8"><span class="num">{{ \Illuminate\Support\Number::format($gpsKm, locale: 'en_IN') }} km</span>
-                            @if (\App\Domain\Telemetry\Gps::kmMismatch($gpsKm, $duty->kilometres()))
-                                <x-status tone="warning" icon="triangle-alert" class="ms-1">Differs from the odometer by more than {{ config('gps.km_mismatch_percent') }}%</x-status>
-                            @endif
-                            <div class="small text-body-secondary">Counted by the GPS tracker; the odometer stays the figure for billing.</div>
-                        </dd>
-                    @endif
-                    @if ($duty->customer_ack_name)
-                        <dt class="col-sm-4 fw-medium text-body-secondary">Signed by</dt><dd class="col-sm-8">{{ $duty->customer_ack_name }}</dd>
-                    @endif
-                </dl>
-            </x-card>
         </div>
 
         <div class="col-lg-6">
@@ -136,48 +197,6 @@
                         </form>
                     </x-card>
                 @endif
-            @endcan
-            @can('duties.manage')
-                @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
-                    @php
-                        $local = fn ($value) => $value?->copy()->timezone($timezone)->format('Y-m-d\TH:i');
-                        $finished = $status === DutyStatus::Completed;
-                    @endphp
-                    <details class="card mb-4" id="correct" @if ($errors->hasAny(['start_at', 'start_km', 'end_at', 'end_km', 'reason', 'correct'])) open @endif>
-                        <summary class="card-body fw-medium">Correct the trip</summary>
-                        <div class="card-body pt-0">
-                            <p class="small text-body-secondary">When the driver started late, ended early or typed a wrong reading. GPS figures and the km follow the new values. The change and the reason go into the history.</p>
-                            @error('correct')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
-                            <form method="POST" action="{{ route('duties.correct', $duty) }}" novalidate>
-                                @csrf
-                                <div class="row g-2">
-                                    <div class="col-sm-7"><x-input name="start_at" label="Started" type="datetime-local" :value="$local($duty->actual_start_at)" required /></div>
-                                    <div class="col-sm-5"><x-input name="start_km" label="Odometer at start (km)" inputmode="numeric" class="num" :value="$duty->startReading?->reading_km" required /></div>
-                                    @if ($finished)
-                                        <div class="col-sm-7"><x-input name="end_at" label="Ended" type="datetime-local" :value="$local($duty->actual_end_at)" required /></div>
-                                        <div class="col-sm-5"><x-input name="end_km" label="Odometer at end (km)" inputmode="numeric" class="num" :value="$duty->endReading?->reading_km" required /></div>
-                                    @endif
-                                </div>
-                                <x-input name="reason" label="Why?" required help="For example: driver started the app a day late." />
-                                <x-button type="submit" variant="secondary" icon="pencil">Save the correction</x-button>
-                            </form>
-                        </div>
-                    </details>
-                @endif
-            @endcan
-            @can('duties.delete')
-                <details class="card mb-4 border-danger-subtle" @if ($errors->has('delete_reason')) open @endif>
-                    <summary class="card-body fw-medium text-danger-emphasis">Delete this trip</summary>
-                    <div class="card-body pt-0">
-                        <p class="small text-body-secondary">For a trip entered by mistake. It disappears from the calendar, GPS and reports. @if ($status === DutyStatus::Completed && $duty->driver_pay_minor)The driver's pay of {{ \App\Support\Money::format($duty->driver_pay_minor) }} is reversed in the books. @endif Its expenses stay on the vehicle; its odometer readings are removed.</p>
-                        <form method="POST" action="{{ route('duties.destroy', $duty) }}" novalidate onsubmit="return confirm('Delete {{ $duty->number }}? This cannot be undone from the app.')">
-                            @csrf
-                            @method('DELETE')
-                            <x-input name="delete_reason" label="Why?" required />
-                            <x-button type="submit" variant="danger" icon="trash-2">Delete trip</x-button>
-                        </form>
-                    </div>
-                </details>
             @endcan
             @foreach ($duty->inspections as $inspection)
                 <x-card :title="'Vehicle check ('.$inspection->stage.')'" class="mb-4">
@@ -211,40 +230,56 @@
                     </x-card>
                 @endif
             @endcan
-            @canany(['expenses.view', 'expenses.manage'])
-                <x-card title="Expenses" class="mb-4" flush>
-                    @if ($duty->expenses->isEmpty())
-                        <p class="text-body-secondary px-3 py-3 mb-0">No expenses recorded for this duty.</p>
-                    @else
-                        <ul class="list-group list-group-flush">
-                            @foreach ($duty->expenses as $expense)
-                                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                                    <span>
-                                        @can('expenses.view')<a href="{{ route('expenses.show', $expense) }}">{{ $expense->category->label() }}</a>@else{{ $expense->category->label() }}@endcan
-                                        <span class="small text-body-secondary">· {{ $expense->paid_by === 'driver' ? 'driver paid' : 'office paid' }}@if ($expense->billable) · charge customer @endif</span>
-                                    </span>
-                                    <span class="d-flex align-items-center gap-2">
-                                        <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span>
-                                        <x-status :tone="$expense->status->tone()" :icon="$expense->status->icon()">{{ $expense->status->label() }}</x-status>
-                                    </span>
-                                </li>
-                            @endforeach
-                            <li class="list-group-item d-flex justify-content-between fw-semibold">
-                                <span>Total (not rejected)</span>
-                                <span class="num">{{ \App\Support\Money::format($duty->expenses->where('status', '!=', \App\Domain\Expenses\Enums\ExpenseStatus::Rejected)->sum('amount_minor')) }}</span>
-                            </li>
-                        </ul>
-                    @endif
-                    @can('expenses.manage')
-                        <div class="px-3 py-3 border-top"><x-button variant="secondary" size="sm" icon="plus" :href="route('expenses.create', ['duty' => $duty->id])">Add expense</x-button></div>
-                    @endcan
-                </x-card>
-            @endcanany
             @if ($duty->notes)
                 <x-card title="Notes" class="mb-4"><p class="mb-0" style="white-space: pre-line">{{ $duty->notes }}</p></x-card>
             @endif
+            @can('duties.manage')
+                @if (in_array($status, [DutyStatus::InProgress, DutyStatus::Completed], true))
+                    @php
+                        $local = fn ($value) => $value?->copy()->timezone($timezone)->format('Y-m-d\TH:i');
+                        $finished = $status === DutyStatus::Completed;
+                    @endphp
+                    <details class="m-fold" id="correct" @if ($errors->hasAny(['start_at', 'start_km', 'end_at', 'end_km', 'reason', 'correct'])) open @endif>
+                        <summary>Correct the times or km</summary>
+                        <div class="m-fold-body">
+                            <p class="small text-body-secondary">When the driver started late, ended early or typed a wrong reading. GPS figures and the km follow the new values. The change and the reason go into the history.</p>
+                            @error('correct')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+                            <form method="POST" action="{{ route('duties.correct', $duty) }}" novalidate>
+                                @csrf
+                                <div class="row g-2">
+                                    <div class="col-sm-7"><x-input name="start_at" label="Started" type="datetime-local" :value="$local($duty->actual_start_at)" required /></div>
+                                    <div class="col-sm-5"><x-input name="start_km" label="Odometer at start (km)" inputmode="numeric" class="num" :value="$duty->startReading?->reading_km" required /></div>
+                                    @if ($finished)
+                                        <div class="col-sm-7"><x-input name="end_at" label="Ended" type="datetime-local" :value="$local($duty->actual_end_at)" required /></div>
+                                        <div class="col-sm-5"><x-input name="end_km" label="Odometer at end (km)" inputmode="numeric" class="num" :value="$duty->endReading?->reading_km" required /></div>
+                                    @endif
+                                </div>
+                                <x-input name="reason" label="Why?" required help="For example: driver started the app a day late." />
+                                <x-button type="submit" variant="secondary" icon="pencil">Save the correction</x-button>
+                            </form>
+                        </div>
+                    </details>
+                @endif
+            @endcan
+            @can('duties.delete')
+                <details class="m-fold border-danger-subtle" @if ($errors->has('delete_reason')) open @endif>
+                    <summary class="text-danger-emphasis">Delete this trip</summary>
+                    <div class="m-fold-body">
+                        <p class="small text-body-secondary">For a trip entered by mistake. It disappears from the calendar, GPS and reports. @if ($status === DutyStatus::Completed && $duty->driver_pay_minor)The driver's pay of {{ \App\Support\Money::format($duty->driver_pay_minor) }} is reversed in the books. @endif Its expenses stay on the vehicle; its odometer readings are removed.</p>
+                        <form method="POST" action="{{ route('duties.destroy', $duty) }}" novalidate onsubmit="return confirm('Delete {{ $duty->number }}? This cannot be undone from the app.')">
+                            @csrf
+                            @method('DELETE')
+                            <x-input name="delete_reason" label="Why?" required />
+                            <x-button type="submit" variant="danger" icon="trash-2">Delete trip</x-button>
+                        </form>
+                    </div>
+                </details>
+            @endcan
             @can('activity.view')
-                <x-card title="History"><x-audit-trail :subject="$duty" /></x-card>
+                <details class="m-fold" data-lazy="{{ route('history.show', ['duty', $duty->id]) }}">
+                    <summary>History</summary>
+                    <div class="m-fold-body"><p class="lazy-wait">Loading…</p></div>
+                </details>
             @endcan
         </div>
     </div>

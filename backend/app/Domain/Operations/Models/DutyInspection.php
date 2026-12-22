@@ -8,6 +8,7 @@ use Database\Factories\DutyInspectionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $organization_id added by the $table->tenant() migration helper, which Larastan cannot read
@@ -34,5 +35,11 @@ class DutyInspection extends Model
     {
         return array_map(fn ($key) => config("inspection.items.{$key}", $key),
             array_keys(array_filter($this->items, fn ($v) => $v === 'problem')));
+    }
+
+    /** @return BelongsTo<Duty, $this> */
+    public function duty(): BelongsTo
+    {
+        return $this->belongsTo(Duty::class);
     }
 }

@@ -8,9 +8,11 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Phone;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Operations\Duties;
+use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\People\Models\Driver;
+use App\Domain\Reports\TripAccount;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Support\Images;
 use App\Support\Money;
@@ -33,6 +35,40 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DutyController
 {
     public function __construct(private CurrentOrganization $current) {}
+
+    /**
+     * Trips: completed (with what is left to settle), running and coming up, newest first, as cards that open the
+     * trip sheet. The office's answer to "how did yesterday's trip go".
+     */
+    public function index(Request $request): View
+    {
+        $tabs = ['completed' => [DutyStatus::Completed], 'running' => [DutyStatus::InProgress], 'upcoming' => [DutyStatus::Assigned, DutyStatus::Accepted]];
+        $show = isset($tabs[$request->query('show')]) ? $request->query('show') : 'completed';
+        $q = trim((string) $request->query('q'));
+        $like = '%'.addcslashes($q, '%_\\').'%';
+
+        $duties = Duty::with(['vehicle', 'driver', 'booking.customer', 'booking.stops', 'startReading', 'endReading'])
+            ->withCount(['expenses as waiting_count' => fn ($e) => $e->where('status', 'submitted')])
+            ->withSum(['expenses as bills_minor' => fn ($e) => $e->where('status', '!=', 'rejected')], 'amount_minor')
+            ->whereIn('status', $tabs[$show])
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('number', 'like', $like)
+                ->orWhereHas('booking', fn ($bk) => $bk->where('number', 'like', $like)->orWhere('pickup_location', 'like', $like)->orWhere('drop_location', 'like', $like)
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $like)))
+                ->orWhereHas('driver', fn ($d) => $d->where('name', 'like', $like))
+                ->orWhereHas('vehicle', fn ($v) => $v->where('registration_no', 'like', '%'.preg_replace('/[^A-Za-z0-9]/', '', $q).'%'))))
+            ->orderBy(...match ($show) {
+                'completed' => ['actual_end_at', 'desc'], 'running' => ['actual_start_at', 'asc'], default => ['planned_start_at', 'asc']
+            })
+            ->paginate(20)->withQueryString();
+
+        return view('duties.index', [
+            'duties' => $duties, 'show' => $show, 'q' => $q,
+            'counts' => Duty::whereIn('status', array_merge(...array_values($tabs)))->groupBy('status')->selectRaw('status, COUNT(*) AS n')->toBase()->pluck('n', 'status'),
+            // shortcut: one ledger query per card (20 a page); group by duty in SQL if the list grows slow.
+            'balances' => $show === 'completed' && $request->user()->can('money.view')
+                ? $duties->getCollection()->mapWithKeys(fn (Duty $d) => [$d->id => TripAccount::driverBalance($d)]) : collect(),
+        ]);
+    }
 
     /** Assign a vehicle and driver to a confirmed booking. */
     public function store(Request $request, Booking $booking): RedirectResponse

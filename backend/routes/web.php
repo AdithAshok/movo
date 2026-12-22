@@ -20,6 +20,7 @@ use App\Domain\Ledger\Http\VehicleFinanceController;
 use App\Domain\Maintenance\Http\MaintenanceController;
 use App\Domain\Operations\Http\DutyController;
 use App\Domain\Operations\Http\MyDutyController;
+use App\Domain\Parties\Http\PartnerController;
 use App\Domain\Parties\Http\PartyController;
 use App\Domain\People\Http\DriverController;
 use App\Domain\People\Models\Driver;
@@ -31,11 +32,14 @@ use App\Domain\Telemetry\Http\PhonePositionController;
 use App\Domain\Telemetry\Http\PlaceController;
 use App\Domain\Telemetry\Http\PlanController;
 use App\Domain\Telemetry\Http\TripShareController;
+use App\Domain\Tenancy\BelongsToOrganization;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Domain\Tenancy\Http\BusinessProfileController;
 use App\Domain\Tenancy\Http\SetCurrentOrganization;
 use App\Domain\Tenancy\Models\Organization;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 
 // Sign-in, sign-up, password reset, email verification and 2FA routes come from Laravel Fortify.
@@ -65,6 +69,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
         return view('home');
     })->name('dashboard');
+    // The dashboard's figures, fetched by the dashboard when they are shown (desktop) or opened (phone).
+    Route::view('dashboard/figures', 'partials.dashboard-figures')->middleware('can:dashboard.view')->name('dashboard.figures');
 
     // The driver's own duties (access by the linked driver record, not by permission).
     Route::get('my/duties', [MyDutyController::class, 'index'])->name('my.duties');
@@ -118,6 +124,16 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
         return redirect()->route('dashboard');
     })->name('organizations.switch');
+
+    // A record's change history, loaded when its History section is opened.
+    Route::get('history/{type}/{id}', function (string $type, int $id) {
+        $class = Relation::getMorphedModel($type);
+        // Only business records: their organisation scope keeps other businesses' records out.
+        abort_unless($class && in_array(BelongsToOrganization::class, class_uses_recursive($class), true), 404);
+        $subject = $class::findOrFail($id);
+
+        return Blade::render('<x-audit-trail :subject="$subject" />', ['subject' => $subject]);
+    })->middleware('can:activity.view')->whereNumber('id')->name('history.show');
 
     Route::middleware('can:gps.view')->group(function () {
         Route::view('live-map', 'gps.index')->name('gps.index');
@@ -262,6 +278,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::middleware('can:expenses.approve')->group(function () {
             Route::post('expenses/{expense}/approve', [ExpenseController::class, 'approve'])->name('expenses.approve');
             Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject'])->name('expenses.reject');
+            Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
         });
         Route::get('expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
         Route::get('expenses/{expense}/receipt/{file?}', [ExpenseController::class, 'receipt'])->whereNumber('file')->name('expenses.receipt');
@@ -269,6 +286,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
     Route::middleware('can:duties.view')->group(function () {
         Route::get('calendar', [DutyController::class, 'calendar'])->name('calendar');
+        Route::get('trips', [DutyController::class, 'index'])->name('trips.index');
         Route::middleware('can:duties.manage')->group(function () {
             Route::post('bookings/{booking}/duties', [DutyController::class, 'store'])->name('duties.store');
             Route::post('duties/{duty}/start', [DutyController::class, 'start'])->name('duties.start');
@@ -298,6 +316,16 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('parties/{party}/restore', [PartyController::class, 'restore'])->name('parties.restore');
         });
         Route::get('parties/{party}', [PartyController::class, 'show'])->name('parties.show');
+
+        // Hotels and restaurants we have contacts or tie-ups with.
+        Route::get('partners', [PartnerController::class, 'index'])->name('partners.index');
+        Route::middleware('can:parties.manage')->group(function () {
+            Route::get('partners/create', [PartnerController::class, 'create'])->name('partners.create');
+            Route::post('partners', [PartnerController::class, 'store'])->name('partners.store');
+            Route::get('partners/{partner}/edit', [PartnerController::class, 'edit'])->name('partners.edit');
+            Route::put('partners/{partner}', [PartnerController::class, 'update'])->name('partners.update');
+            Route::post('partners/{partner}/archive', [PartnerController::class, 'archive'])->name('partners.archive');
+        });
     });
 
     Route::middleware('can:documents.view')->group(function () {

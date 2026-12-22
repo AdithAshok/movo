@@ -6,7 +6,6 @@ use App\Domain\Expenses\Expenses;
 use App\Domain\Expenses\Models\Expense;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Ledger\Models\Account;
-use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\CurrentOrganization;
@@ -75,8 +74,25 @@ class ExpenseController
         return view('expenses.show', [
             'expense' => $expense->load(['vehicle', 'driver', 'duty.booking', 'submitter', 'decider', 'paidFrom']),
             'moneyAccounts' => Account::money()->get(),
-            'entry' => JournalEntry::where('source_type', $expense->getMorphClass())->where('source_id', $expense->id)->whereNull('reversal_of_id')->first(),
+            'entry' => Expenses::entry($expense),
         ]);
+    }
+
+    /** The office corrects the amount, category, who paid or the date; an approved expense is re-booked. */
+    public function update(Request $request, Expense $expense): RedirectResponse
+    {
+        $data = $request->validate([
+            ...collect(Expenses::rules())->except(['receipt', 'receipt.*'])->all(),
+            'spent_on' => ['required', 'date', 'before_or_equal:'.$this->current->today()->toDateString()],
+            'billable' => ['boolean'],
+        ], Expenses::messages() + ['spent_on.before_or_equal' => 'The date cannot be in the future.']);
+        $data['billable'] = $request->boolean('billable');
+        if ($data['paid_by'] === 'driver' && ! $expense->driver_id) {
+            throw ValidationException::withMessages(['paid_by' => 'This expense has no driver to repay. Choose office paid.']);
+        }
+        Expenses::change($expense, $data, $request->user());
+
+        return back()->with('status', 'Expense changed.');
     }
 
     public function receipt(Expense $expense, int $file = 0): StreamedResponse

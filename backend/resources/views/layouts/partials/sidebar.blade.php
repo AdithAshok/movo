@@ -19,7 +19,8 @@
                 <li class="nav-item"><x-nav-link route="plan" icon="signpost">Plan a trip</x-nav-link></li>
             @endcan
             @can('duties.view')
-                <li class="nav-item"><x-nav-link route="calendar" active="calendar|duties.*" icon="calendar">Calendar</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="calendar" active="calendar" icon="calendar">Calendar</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="trips.index" active="trips.*|duties.*" icon="clipboard-check">Trips</x-nav-link></li>
             @endcan
             @can('gps.view')
                 <li class="nav-item"><x-nav-link route="gps.index" active="gps.index|gps.history" icon="map-pin">Live map</x-nav-link></li>
@@ -32,6 +33,7 @@
             @endcan
             @can('parties.view')
                 <li class="nav-item"><x-nav-link route="parties.index" active="parties.*" icon="contact">Customers & suppliers</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="partners.index" active="partners.*" icon="bed-double">Hotels & restaurants</x-nav-link></li>
             @endcan
         </ul>
     @endcanany

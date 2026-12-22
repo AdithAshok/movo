@@ -44,7 +44,16 @@
         </div>
     </form>
 
-    <div class="row g-3 mb-4">
+    {{-- Phones: the day in one line of figures; the six tiles are for the desk. --}}
+    <div class="d-lg-none d-flex flex-wrap gap-2 mb-3">
+        <span class="m-tag fs-6">{{ number_format($t['km'], 1) }} km</span>
+        <span class="m-tag fs-6">{{ Track::duration($t['moving']) }} driving</span>
+        <span class="m-tag fs-6">Top {{ $t['max_speed'] }} km/h</span>
+        @if ($t['overspeeds'])<span class="m-tag fs-6 bg-danger-subtle text-danger-emphasis">{{ $t['overspeeds'] }}× over {{ $t['speed_limit'] }}</span>@endif
+        @if ($t['idle'] >= 15)<span class="m-tag fs-6">Idle {{ Track::duration($t['idle']) }}</span>@endif
+        @if ($t['km_no_duty'] > 0)<span class="m-tag fs-6 bg-warning-subtle text-warning-emphasis">{{ number_format($t['km_no_duty'], 1) }} km no duty</span>@endif
+    </div>
+    <div class="row g-3 mb-4 d-none d-lg-flex">
         <div class="col-6 col-md-4 col-xl-2"><x-stat label="Km driven" :value="$t['km']" :display="number_format($t['km'], 1)" icon="route" /></div>
         <div class="col-6 col-md-4 col-xl-2"><x-stat label="Driving" :value="$t['moving']" :display="Track::duration($t['moving'])" icon="navigation" /></div>
         <div class="col-6 col-md-4 col-xl-2"><x-stat label="Engine on, standing" :value="$t['idle']" :display="Track::duration($t['idle'])" icon="timer" /></div>
@@ -78,7 +87,33 @@
             </div>
         </x-card>
 
-        <x-card title="Trips and stops" flush class="mb-4">
+        {{-- Phones: the day as a timeline, drive and stop one under the other. --}}
+        <section class="d-lg-none mb-4" aria-labelledby="timeline-title">
+            <h2 id="timeline-title" class="m-h2">Trips and stops</h2>
+            @if ($timeline->isEmpty())
+                <p class="m-free">No trips this day.</p>
+            @else
+                <ul class="m-list">
+                    @foreach ($timeline as $row)
+                        <li class="d-flex gap-3 px-3 py-2">
+                            <span class="m-icon-tile {{ $row['kind'] === 'trip' ? 'bg-success-subtle text-success-emphasis' : 'bg-body-tertiary text-body-secondary' }}" aria-hidden="true"><x-icon :name="$row['kind'] === 'trip' ? 'navigation' : 'square-parking'" size="18" /></span>
+                            <span class="flex-grow-1" style="min-width: 0">
+                                <span class="d-flex justify-content-between gap-2">
+                                    <span class="fw-semibold">{{ $row['kind'] === 'trip' ? number_format($row['km'], 1).' km drive' : 'Stopped '.Track::duration($row['minutes']) }}</span>
+                                    <span class="m-sub mt-0 num text-nowrap">{{ $time($row['from']) }} – {{ $time($row['to']) }}</span>
+                                </span>
+                                @if ($row['kind'] === 'trip')
+                                    <span class="m-sub d-block">{{ Track::duration($row['minutes']) }} · top {{ $row['max_speed'] }} km/h · @if ($row['duty']){{ $row['duty'] }}@else<span class="text-warning-emphasis">no duty</span>@endif</span>
+                                @else
+                                    <span class="m-sub d-block">{!! $place($row['place']) !!}@if ($row['idle_minutes']) · engine on {{ Track::duration($row['idle_minutes']) }}@endif</span>
+                                @endif
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+        <x-card title="Trips and stops" flush class="mb-4 d-none d-lg-block">
             @if ($timeline->isEmpty())
                 <p class="p-3 mb-0 text-body-secondary">No trips this day.</p>
             @else
@@ -114,7 +149,17 @@
         </x-card>
 
         @if ($track['overspeeds'] !== [])
-            <x-card :title="'Over '.$t['speed_limit'].' km/h'" flush class="mb-4">
+            <details class="m-fold d-lg-none">
+                <summary>Over {{ $t['speed_limit'] }} km/h: {{ count($track['overspeeds']) }} {{ Str::plural('time', count($track['overspeeds'])) }}</summary>
+                <div class="m-fold-body">
+                    <ul class="list-unstyled mb-0">
+                        @foreach ($track['overspeeds'] as $event)
+                            <li class="d-flex justify-content-between gap-2 py-1 border-top"><span class="num">{{ $time($event['from']) }} · {!! $place($event['place']) !!}</span><span class="num fw-semibold text-danger-emphasis">{{ $event['speed'] }} km/h</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+            </details>
+            <x-card :title="'Over '.$t['speed_limit'].' km/h'" flush class="mb-4 d-none d-lg-block">
                 <div class="table-responsive">
                     <table class="table mb-0 align-middle">
                         <thead><tr><th scope="col">Time</th><th scope="col" class="text-end">Top speed</th><th scope="col" class="text-end">For about</th><th scope="col">Place</th></tr></thead>

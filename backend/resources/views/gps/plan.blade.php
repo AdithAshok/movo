@@ -94,6 +94,11 @@
                                 <span class="fw-medium">{{ $time($s['at']) }}</span> ·
                                 @if ($s['kind'] === 'halt')
                                     <x-status tone="warning" icon="moon">Night halt</x-status> after {{ Track::duration($s['drive']) }} of driving ({{ config('gps.plan.halt_hours') }} h rest)
+                                    @php
+                                        $halt = $s['point'] ? $partners->where('type', 'hotel')->whereNotNull('latitude')
+                                            ->filter(fn ($p) => \App\Domain\Telemetry\Places::metres($p->latitude, $p->longitude, $s['point']['lat'], $s['point']['lng']) < 25000) : collect();
+                                    @endphp
+                                    @if ($halt->isNotEmpty())<div class="small">Our hotels near the halt: {{ $halt->pluck('name')->implode(', ') }}</div>@endif
                                 @else
                                     {{ \App\Domain\Telemetry\Analytics::BREAK_MINUTES }}-minute break after {{ Track::duration($s['drive']) }} of driving
                                 @endif
@@ -117,6 +122,8 @@
                 </x-card>
             </div>
         </div>
+        @include('partners._near', ['partners' => $partners, 'title' => 'Our hotels and restaurants on the way',
+            'empty' => 'None of our hotels or restaurants is within '.\App\Domain\Parties\Partners::NEAR_KM.' km of this road.', 'addPlace' => $input['to'] ?? null])
         @vite('resources/js/route-map.js')
     @elseif ($enabled)
         @vite('resources/js/route-map.js')

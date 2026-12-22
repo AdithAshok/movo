@@ -68,7 +68,7 @@ class ExpenseTest extends TestCase
         $this->get("/expenses/{$expense->id}")->assertSee("/expenses/{$expense->id}/receipt/1", false);
         $this->get("/expenses/{$expense->id}/receipt/1")->assertOk();
         $this->get("/expenses/{$expense->id}/receipt/2")->assertNotFound();
-        $this->get('/')->assertSee('Expenses to approve');
+        $this->get('/dashboard/figures')->assertSee('Expenses to approve');
         $this->get("/duties/{$this->duty->id}")->assertSee('Toll')->assertSee('charge customer');
         $this->get("/expenses/{$expense->id}")->assertOk()->assertSee('Approve');
         $this->get("/expenses/{$expense->id}/receipt")->assertOk();

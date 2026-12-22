@@ -52,7 +52,7 @@ class DashboardTest extends TestCase
 
     public function test_a_new_business_sees_the_getting_started_steps(): void
     {
-        $this->get('/')->assertOk()->assertSee('Get started')->assertSee('Add your vehicles')->assertDontSee('Needs attention');
+        $this->get('/dashboard/figures')->assertOk()->assertSee('Get started')->assertSee('Add your vehicles')->assertDontSee('Needs attention');
     }
 
     public function test_counts_ignore_archived_records_and_link_to_filtered_lists(): void
@@ -65,7 +65,7 @@ class DashboardTest extends TestCase
         // 3 non-archived vehicles x 5 required documents = 15: 1 expired, 14 missing. The archived vehicle's are not counted.
         $this->assertSame(['expired' => 1, 'expiring' => 1, 'missing' => 14], $counts['documents']);
 
-        $this->get('/')->assertOk()
+        $this->get('/dashboard/figures')->assertOk()
             ->assertSee(route('vehicles.index', ['filters' => ['status' => 'active']]), false)
             ->assertSee(route('documents.index', ['filters' => ['status' => 'expired']]), false);
     }
@@ -79,7 +79,7 @@ class DashboardTest extends TestCase
         $this->assertSame(['Insurance', 'Driving licence', 'Registration certificate (RC)'], $list->take(3)->map->label()->all());
         $this->assertCount(4, $list);
 
-        $this->get('/')->assertSeeInOrder(['Needs attention', 'Insurance', 'KL 07 CD 4521', 'Expired', 'Driving licence', 'Suresh', 'Expiring']);
+        $this->get('/dashboard/figures')->assertSeeInOrder(['Needs attention', 'Insurance', 'KL 07 CD 4521', 'Expired', 'Driving licence', 'Suresh', 'Expiring']);
     }
 
     public function test_a_tile_link_opens_the_list_already_filtered(): void
@@ -95,10 +95,10 @@ class DashboardTest extends TestCase
         $this->fleet();
 
         $this->actingAs($this->addMember($this->organization, User::factory()->create(), 'Accountant'));
-        $this->get('/')->assertOk()->assertSee('Vehicles available')->assertSee('Needs attention')->assertDontSee('Recent activity');
+        $this->get('/dashboard/figures')->assertOk()->assertSee('Vehicles available')->assertSee('Needs attention')->assertDontSee('Recent activity');
 
         $this->actingAs($this->owner);
-        $this->get('/')->assertSee('Recent activity');
+        $this->get('/dashboard/figures')->assertSee('Recent activity');
     }
 
     public function test_all_in_order_shows_a_calm_message(): void
@@ -111,6 +111,6 @@ class DashboardTest extends TestCase
             ])->save());
         });
 
-        $this->get('/')->assertSee('All documents are in order');
+        $this->get('/dashboard/figures')->assertSee('All documents are in order');
     }
 }

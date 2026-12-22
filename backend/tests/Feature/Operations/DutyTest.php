@@ -130,7 +130,7 @@ class DutyTest extends TestCase
         $this->post("/duties/{$duty->id}/start", ['reading_km' => 48213, 'read_at' => '2026-12-20T06:05', 'photo' => UploadedFile::fake()->image('odo.jpg')])->assertSessionHasNoErrors();
 
         $this->assertSame('on_trip', $this->inOrganization(fn () => $this->winger->fresh()->status()->value));
-        $this->get('/')->assertSee('On trip');
+        $this->get('/dashboard/figures')->assertSee('On trip');
 
         $this->post("/duties/{$duty->id}/end", ['reading_km' => 48100])->assertSessionHasErrors('reading_km');
         $this->post("/duties/{$duty->id}/end", ['reading_km' => 60000])->assertSessionHasErrors(['reading_km' => 'That is more than 5000 km for one duty. Check the reading.']);

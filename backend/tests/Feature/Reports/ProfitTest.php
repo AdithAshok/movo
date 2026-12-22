@@ -112,7 +112,7 @@ class ProfitTest extends TestCase
         $this->assertStringContainsString('13180.00,5880.00,7300.00', $csv);
         $this->assertStringContainsString('-1200.00', $csv);
 
-        $this->get('/')->assertOk()->assertSee('Profit this month')->assertSee('₹6,100.00', false)->assertSee('Customers owe')->assertSee('Owed to drivers');
+        $this->get('/dashboard/figures')->assertOk()->assertSee('Profit this month')->assertSee('₹6,100.00', false)->assertSee('Customers owe')->assertSee('Owed to drivers');
         $this->get("/duties/{$this->duty->id}")->assertOk()->assertSee('Profit on this duty')->assertSee('₹20.73 per km', false);
         $this->get("/vehicles/{$this->winger->id}")->assertOk()->assertSee('This financial year')->assertSee('₹7,300.00', false);
     }
@@ -122,7 +122,7 @@ class ProfitTest extends TestCase
         $manager = $this->addMember($this->organization, User::factory()->create(), 'Fleet Manager');
 
         $this->actingAs($manager)->get('/money/profit')->assertForbidden();
-        $this->get('/')->assertOk()->assertDontSee('Profit this month');
+        $this->get('/dashboard/figures')->assertOk()->assertDontSee('Profit this month');
         $this->get("/duties/{$this->duty->id}")->assertOk()->assertDontSee('Profit on this duty');
     }
 }

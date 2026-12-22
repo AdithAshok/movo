@@ -161,6 +161,6 @@ class InsightsTest extends TestCase
         $this->inOrganization(fn () => Duty::factory()->create(['vehicle_id' => $this->winger->id, 'number' => 'DS/9', 'status' => DutyStatus::InProgress, 'actual_start_at' => now()]));
 
         $this->get('/insights')->assertOk()->assertSee('Tracker silent during duty DS/9')->assertSee('Act now');
-        $this->get('/')->assertOk()->assertSee('GPS this week')->assertSee('Tracker silent during duty DS/9');
+        $this->get('/dashboard/figures')->assertOk()->assertSee('GPS this week')->assertSee('Tracker silent during duty DS/9');
     }
 }

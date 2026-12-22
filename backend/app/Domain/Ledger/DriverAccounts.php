@@ -57,18 +57,24 @@ final class DriverAccounts
     /**
      * Money between the office and the driver: 'pay' (office pays out: trip pay or an advance) or
      * 'receive' (driver hands over collected cash or returns an advance). $token makes a double submit post once.
+     * With $duty the money counts in that trip's account (an advance for the trip, or settling it).
      */
-    public static function move(Driver $driver, string $direction, int $amount, Account $account, string $date, ?string $note, string $token, User $by): JournalEntry
+    public static function move(Driver $driver, string $direction, int $amount, Account $account, string $date, ?string $note, string $token, User $by, ?Duty $duty = null): JournalEntry
     {
         if ($account->money_kind === null || $amount <= 0) {
             throw ValidationException::withMessages(['amount' => 'Enter an amount and a money account.']);
         }
+        if ($duty && $duty->driver_id !== $driver->id) {
+            throw ValidationException::withMessages(['duty_id' => 'This trip has another driver.']);
+        }
         $pay = $direction === 'pay';
+        $note = $duty ? trim($duty->number.' '.($note ?? '')) : $note;
         $narration = ($pay ? "Paid to {$driver->name}" : "Received from {$driver->name}").($note ? ": {$note}" : '');
+        $dimensions = ['driver_id' => $driver->id, 'duty_id' => $duty?->id, 'booking_id' => $duty?->booking_id, 'vehicle_id' => $duty?->vehicle_id];
 
         return Ledger::post("driver:{$token}", $date, $narration, [
-            ['account' => 'drivers', $pay ? 'debit' : 'credit' => $amount, 'driver_id' => $driver->id, 'memo' => $note],
-            ['account' => $account, $pay ? 'credit' : 'debit' => $amount, 'driver_id' => $driver->id, 'memo' => $note],
+            ['account' => 'drivers', $pay ? 'debit' : 'credit' => $amount, 'memo' => $note, ...$dimensions],
+            ['account' => $account, $pay ? 'credit' : 'debit' => $amount, 'memo' => $note, ...$dimensions],
         ], $driver, $by);
     }
 

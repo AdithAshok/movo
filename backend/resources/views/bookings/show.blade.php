@@ -154,6 +154,7 @@
                     @include('bookings._duties')
                 @endif
             @endcan
+            @include('partners._near', ['partners' => \App\Domain\Parties\Partners::forBooking($booking)])
             @can('bookings.manage')
                 @if ($status->isLive() || $booking->followUps->isNotEmpty())
                     <x-card title="Follow-ups" flush class="mb-4">
@@ -197,7 +198,10 @@
                 @endif
             @endcan
             @can('activity.view')
-                <x-card title="History"><x-audit-trail :subject="$booking" /></x-card>
+                <details class="m-fold" data-lazy="{{ route('history.show', ['booking', $booking->id]) }}">
+                    <summary>History</summary>
+                    <div class="m-fold-body"><p class="lazy-wait">Loading…</p></div>
+                </details>
             @endcan
         </div>
     </div>

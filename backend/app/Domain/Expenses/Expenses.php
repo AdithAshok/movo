@@ -8,6 +8,7 @@ use App\Domain\Expenses\Models\Expense;
 use App\Domain\Identity\Models\User;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Models\VehiclePosition;
 use App\Domain\Tenancy\CurrentOrganization;
@@ -135,6 +136,53 @@ final class Expenses
         self::decide($expense, ExpenseStatus::Rejected, $reason, $by);
     }
 
+    /**
+     * The office corrects an expense: amount, what for, who paid, the date, the note. An approved one is
+     * re-booked: its entry is reversed and the corrected one posted, so the driver's account and the trip's
+     * profit follow. One already on an invoice is changed by cancelling that invoice first.
+     *
+     * @param  array<string, mixed>  $data  validated: category, amount, paid_by, spent_on, optional litres, paid_from_account_id, billable, description
+     */
+    public static function change(Expense $expense, array $data, User $by): void
+    {
+        $amount = Money::toMinor($data['amount']) ?: throw ValidationException::withMessages(['amount' => 'Enter an amount in rupees, for example 1250 or 1250.50.']);
+        $category = ExpenseCategory::from($data['category']);
+
+        DB::transaction(function () use ($expense, $data, $amount, $category, $by) {
+            $locked = Expense::lockForUpdate()->findOrFail($expense->id);
+            if ($locked->invoice_id) {
+                throw ValidationException::withMessages(['expense' => 'This charge is on an invoice. Cancel that invoice first, then change it.']);
+            }
+            if ($locked->status === ExpenseStatus::Rejected) {
+                throw ValidationException::withMessages(['expense' => 'A rejected expense cannot be changed. Add a new one instead.']);
+            }
+            $expense->fill([
+                'category' => $category, 'amount_minor' => $amount, 'spent_on' => $data['spent_on'], 'paid_by' => $data['paid_by'],
+                'paid_from_account_id' => $data['paid_by'] === 'office' ? ($data['paid_from_account_id'] ?? $expense->paid_from_account_id) : null,
+                'litres' => $category === ExpenseCategory::Fuel ? ($data['litres'] ?? null) : null,
+                'billable' => (bool) ($data['billable'] ?? false), 'description' => $data['description'] ?? null,
+            ]);
+            if (! $expense->isDirty()) {
+                return;
+            }
+            $expense->save();
+            if ($locked->status === ExpenseStatus::Approved) {
+                $today = app(CurrentOrganization::class)->today()->toDateString();
+                if ($entry = self::entry($expense)) {
+                    Ledger::reverse($entry, $today, 'Expense corrected: '.$expense->category->label(), $by);
+                }
+                self::post($expense, $by);
+            }
+        });
+    }
+
+    /** The expense's live (not reversed) ledger entry, if it has been booked. */
+    public static function entry(Expense $expense): ?JournalEntry
+    {
+        return JournalEntry::where('source_type', $expense->getMorphClass())->where('source_id', $expense->id)->whereNull('reversal_of_id')
+            ->whereNotIn('id', JournalEntry::whereNotNull('reversal_of_id')->select('reversal_of_id'))->latest('id')->first();
+    }
+
     /** Row-locked so two approvers clicking at once cannot both decide. */
     private static function decide(Expense $expense, ExpenseStatus $status, ?string $reason, User $by): void
     {
@@ -170,7 +218,9 @@ final class Expenses
             'booking_id' => $expense->duty_id ? Duty::whereKey($expense->duty_id)->value('booking_id') : null];
         $memo = $expense->description;
 
-        Ledger::post("expense:{$expense->id}", $expense->spent_on->toDateString(), $expense->category->label().($memo ? ": {$memo}" : ''), [
+        // The first booking keeps the plain key; a correction posts under the next number.
+        $booked = JournalEntry::where('source_type', $expense->getMorphClass())->where('source_id', $expense->id)->whereNull('reversal_of_id')->count();
+        Ledger::post("expense:{$expense->id}".($booked ? ':'.($booked + 1) : ''), $expense->spent_on->toDateString(), $expense->category->label().($memo ? ": {$memo}" : ''), [
             ['account' => config("ledger.expense_accounts.{$expense->category->value}"), 'debit' => $expense->amount_minor, 'memo' => $memo, ...$dimensions],
             ['account' => $paidFrom ?? 'drivers', 'credit' => $expense->amount_minor, 'memo' => $memo, ...$dimensions],
         ], $expense, $by);

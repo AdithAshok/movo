@@ -6,6 +6,19 @@
     @else
         <p class="text-body-secondary">You can add a toll, fuel or parking bill while a duty is running, from the duty itself.</p>
     @endif
+    @if ($recent->isNotEmpty())
+        <h2 class="m-h2">Forgot a bill?</h2>
+        <p class="m-sub mt-0 mb-2">Add it to a trip that ended in the last {{ \App\Domain\Operations\Http\MyDutyController::LATE_BILL_DAYS }} days.</p>
+        <ul class="m-cards mb-4">
+            @foreach ($recent as $duty)
+                <li><a href="{{ route('my.duties.show', [$duty, 'add' => 'expense']) }}#add-expense" class="m-row-card d-flex justify-content-between align-items-center gap-2">
+                    <span style="min-width: 0"><span class="d-block fw-semibold text-truncate">{{ $duty->booking?->route() ?: $duty->number }}</span>
+                        <span class="m-sub d-block">Ended {{ $duty->actual_end_at->copy()->timezone(app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->timezone)->format('D d M') }}</span></span>
+                    <span class="btn btn-secondary btn-sm"><x-icon name="circle-plus" /> Add bill</span>
+                </a></li>
+            @endforeach
+        </ul>
+    @endif
 
     @if ($expenses->isEmpty())
         <x-card><x-empty-state title="No expenses yet" icon="receipt">Bills you send to the office will show here, with what the office decided.</x-empty-state></x-card>

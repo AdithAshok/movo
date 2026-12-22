@@ -37,7 +37,32 @@
 
     @forelse ($report as $row)
         @php $maxKm = max(1, ...array_column($row['days'], 'km')); @endphp
-        <x-card :title="$row['vehicle']->displayRegistration()" flush class="mb-4">
+        {{-- Phones: one line per day with the km bar; the rest of the day is one tap away on its route. --}}
+        <section class="d-lg-none mb-4" aria-label="{{ $row['vehicle']->displayRegistration() }}">
+            <h2 class="m-h2">{{ $row['vehicle']->displayRegistration() }} · {{ number_format($row['total']['km'], 1) }} km</h2>
+            <ul class="m-list">
+                @foreach (array_reverse($row['days'], true) as $date => $day)
+                    <li>
+                        <a href="{{ route('gps.history', [$row['vehicle'], 'date' => $date]) }}">
+                            <span class="m-date"><small>{{ CarbonImmutable::parse($date)->format('D') }}</small><strong>{{ CarbonImmutable::parse($date)->format('j') }}</strong></span>
+                            <span class="flex-grow-1" style="min-width: 0">
+                                <span class="d-flex justify-content-between gap-2"><span class="fw-semibold num">{{ number_format($day['km'], 1) }} km</span><span class="m-sub mt-0">{{ $day['km'] > 0 ? Track::duration($day['moving']).' driving' : 'Not driven' }}</span></span>
+                                <span class="d-block bg-primary rounded mt-1" style="height: 4px; width: {{ max(2, round($day['km'] * 100 / $maxKm)) }}%" aria-hidden="true"></span>
+                                @if ($day['overspeeds'] || $day['km_no_duty'] > 0 || $day['idle'] >= 30)
+                                    <span class="d-flex flex-wrap gap-1 mt-1">
+                                        @if ($day['overspeeds'])<span class="m-tag bg-danger-subtle text-danger-emphasis">{{ $day['overspeeds'] }}× over {{ $limit }}</span>@endif
+                                        @if ($day['km_no_duty'] > 0)<span class="m-tag bg-warning-subtle text-warning-emphasis">{{ number_format($day['km_no_duty'], 1) }} km no duty</span>@endif
+                                        @if ($day['idle'] >= 30)<span class="m-tag">Idle {{ Track::duration($day['idle']) }}</span>@endif
+                                    </span>
+                                @endif
+                            </span>
+                            <x-icon name="chevron-right" class="text-body-tertiary" />
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+        <x-card :title="$row['vehicle']->displayRegistration()" flush class="mb-4 d-none d-lg-block">
             <div class="table-responsive">
                 <table class="table mb-0 align-middle">
                     <thead>

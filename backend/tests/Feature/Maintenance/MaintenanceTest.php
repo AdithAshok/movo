@@ -115,7 +115,7 @@ class MaintenanceTest extends TestCase
         $this->assertFalse($this->inOrganization(fn () => ServiceSchedule::where('label', 'AC service')->value('is_active')));
         $this->get("/vehicles/{$this->winger->id}")->assertSee('648 km left')->assertSee('Due soon')->assertDontSee('AC service');
         $this->get('/maintenance')->assertOk()->assertSee('KL 07 CD 4521')->assertSee('Wheel alignment');
-        $this->get('/')->assertSee('Service due');
+        $this->get('/dashboard/figures')->assertSee('Service due');
     }
 
     public function test_recording_a_service_restarts_items_reads_the_odometer_and_books_the_bill(): void

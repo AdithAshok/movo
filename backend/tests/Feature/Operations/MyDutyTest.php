@@ -115,10 +115,10 @@ class MyDutyTest extends TestCase
         $this->assertSame(['completed', 352, 'Anil Menon'], [$duty->status->value, $duty->kilometres(), $duty->customer_ack_name]);
         $this->assertStringContainsString('Driver: Toll paid in cash ₹180', $duty->notes);
 
-        // Once ended, the driver changes nothing; the office does.
+        // Once ended, the driver can still send a forgotten bill, with the day it was paid (more in TripAccountTest).
         $bill = ['category' => 'toll', 'amount' => '180', 'paid_by' => 'driver'];
-        $this->post("/my/duties/{$this->duty->id}/expenses", $bill)->assertSessionHasErrors(['duty' => 'This trip has ended. Ask the office to add the expense.']);
-        $this->get("/my/duties/{$this->duty->id}")->assertSee('goes through the office')->assertDontSee('Send to office');
+        $this->post("/my/duties/{$this->duty->id}/expenses", $bill)->assertSessionHasErrors('spent_on');
+        $this->get("/my/duties/{$this->duty->id}")->assertSee('Forgot a bill? Add it')->assertSee('Day paid');
 
         // The office sees the check result, the driver's note and who signed.
         $owner = $this->addMember($this->organization, User::factory()->create());

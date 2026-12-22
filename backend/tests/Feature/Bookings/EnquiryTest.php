@@ -121,7 +121,7 @@ class EnquiryTest extends TestCase
 
         $this->actingAs($this->owner);
         $this->inOrganization(fn () => Vehicle::factory()->create());   // the dashboard shows its tiles once there is a fleet
-        $this->get('/')->assertSee('Enquiries to review');
+        $this->get('/dashboard/figures')->assertSee('Enquiries to review');
         $this->get("/bookings/{$first->id}")->assertSee('Waiting for review')->assertSee('Sent by Test Driver')->assertSee('Approve');
 
         $this->post("/bookings/{$first->id}/approve")->assertRedirect();
@@ -229,12 +229,12 @@ class EnquiryTest extends TestCase
         $this->post("/bookings/{$booking->id}/follow-ups", ['due_at' => '2026-11-24T09:00', 'note' => 'Call Ravi about Munnar.'])->assertRedirect();
         $this->post("/bookings/{$booking->id}/follow-ups", ['due_at' => '2026-11-30T09:00', 'note' => 'Next week, not due yet.']);
 
-        $this->get('/')->assertSee('Follow-ups due')->assertSee('Call Ravi about Munnar.')->assertDontSee('Next week, not due yet.');
+        $this->get('/dashboard/figures')->assertSee('Follow-ups due')->assertSee('Call Ravi about Munnar.')->assertDontSee('Next week, not due yet.');
         $this->get("/bookings/{$booking->id}")->assertSee('Overdue')->assertSee('Next week, not due yet.');
 
         $followUp = $this->inOrganization(fn () => BookingFollowUp::orderBy('id')->first());
         $this->post("/bookings/{$booking->id}/follow-ups/{$followUp->id}/done")->assertRedirect();
         $this->assertNotNull($followUp->refresh()->done_at);
-        $this->get('/')->assertDontSee('Call Ravi about Munnar.');
+        $this->get('/dashboard/figures')->assertDontSee('Call Ravi about Munnar.');
     }
 }

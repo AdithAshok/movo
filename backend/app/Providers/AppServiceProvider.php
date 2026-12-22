@@ -27,6 +27,7 @@ use App\Domain\Maintenance\Models\ServiceSchedule;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\DutyInspection;
 use App\Domain\Operations\Models\OdometerReading;
+use App\Domain\Parties\Models\Partner;
 use App\Domain\Parties\Models\Party;
 use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\Models\Branch;
@@ -99,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
             'receipt' => Receipt::class,
             'service_schedule' => ServiceSchedule::class,
             'maintenance_job' => MaintenanceJob::class,
+            'partner' => Partner::class,
         ]);
 
         Paginator::useBootstrapFive();

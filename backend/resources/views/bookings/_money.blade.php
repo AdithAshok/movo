@@ -9,13 +9,17 @@
     $receipts = Receipt::with(['account', 'collector'])->where('booking_id', $booking->id)->orderBy('received_on')->orderBy('id')->get();
     $billable = in_array($booking->status->value, ['confirmed', 'completed'], true);
 @endphp
-<x-card title="Money" class="mb-4">
+<x-card title="Money" class="mb-4" id="money">
     <dl class="row mb-0">
         <dt class="col-7 fw-medium text-body-secondary">Agreed (quote)</dt><dd class="col-5 text-end num">{{ Money::format($summary['agreed']) }}</dd>
         <dt class="col-7 fw-medium text-body-secondary">Invoiced</dt><dd class="col-5 text-end num">{{ Money::format($summary['invoiced']) }}</dd>
         <dt class="col-7 fw-medium text-body-secondary">Received</dt><dd class="col-5 text-end num">{{ Money::format($summary['received']) }}</dd>
-        <dt class="col-7 fw-semibold">{{ $summary['due'] >= 0 ? ($summary['invoiced'] ? 'Balance due' : 'Still to collect') : 'Paid in excess' }}</dt>
-        <dd @class(['col-5 text-end num fw-semibold mb-0', 'text-danger-emphasis' => $summary['due'] > 0 && $summary['invoiced']])>{{ Money::format(abs($summary['due'])) }}</dd>
+        @if (! $summary['invoiced'] && ! $summary['agreed'])
+            <dt class="col-7 fw-semibold">No quote or invoice yet</dt><dd class="col-5 text-end num fw-semibold mb-0">{{ Money::format($summary['received']) }} paid</dd>
+        @else
+            <dt class="col-7 fw-semibold">{{ $summary['due'] >= 0 ? ($summary['invoiced'] ? 'Balance due' : 'Still to collect') : 'Paid in excess' }}</dt>
+            <dd @class(['col-5 text-end num fw-semibold mb-0', 'text-danger-emphasis' => $summary['due'] > 0 && $summary['invoiced']])>{{ Money::format(abs($summary['due'])) }}</dd>
+        @endif
     </dl>
 
     @if ($invoices->isNotEmpty())

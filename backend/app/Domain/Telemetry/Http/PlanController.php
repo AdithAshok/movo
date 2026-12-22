@@ -3,6 +3,7 @@
 namespace App\Domain\Telemetry\Http;
 
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Parties\Partners;
 use App\Domain\Telemetry\Maps;
 use App\Domain\Telemetry\Track;
 use Carbon\CarbonImmutable;
@@ -51,6 +52,8 @@ class PlanController
             'routes' => $routes, 'chosen' => $chosen, 'chosenIndex' => array_search($chosen, $routes, true),
             'plan' => $chosen ? Maps::itinerary($chosen, $departure, $vehicle) : null,
             'past' => $chosen ? Maps::pastJourney($vehicle, $data['from'], $data['to']) : null,
+            // Our hotels and restaurants along the road, and those in the places typed (when Google could not place them).
+            'partners' => $chosen ? Partners::nearRoute($chosen['points'])->concat(Partners::inPlaces([$data['from'], $data['to'], ...$stops])->whereNull('latitude'))->unique('id')->values() : collect(),
         ]);
     }
 

@@ -819,3 +819,23 @@ At ~20–25 h/week the total is about **12–16 months**. GPS hardware and Play 
 3. The logo concept is "Route M". The trademark search happens before the T2 brand kit is final; T2 may start with tokens and the shell.
 4. LLM provider decided at P5 by the eval, not now.
 5. RAM upgrade before P4 (recommended now).
+
+## 18. Phone app review (22 Dec 2026)
+
+What was wrong on phones, and what changed:
+
+| Problem | Change |
+|---|---|
+| A finished trip did not show when it started and ended, its km, its bills or what is owed. | **Trips** page (Bookings → Trips, sidebar → Trips): completed, running and coming-up trips as cards with km, bills, bills to approve and "Give driver ₹…" / "Driver to hand over ₹…". Each trip opens on a **trip sheet** (started, ended, time taken, odometer, GPS km, who signed) and a **trip account**. |
+| No per-trip money view. | Trip account, from the books: customer side (quote, invoiced, received, extras not yet billed, still owed) and driver side (trip pay, bills he paid, customer cash he collected, advances or settlements, what is left). "Settle this trip" pays or receives against that trip. Pay, bills, receipts and settlements stay editable at their source, and the figures follow. |
+| The office could not correct a bill. | "Change this expense" on the bill: amount, category, date, who paid, charge customer. An approved bill is re-booked (old entry reversed, new one posted). A bill already on an invoice needs that invoice cancelled first. |
+| The driver could not send a forgotten bill after the trip. | For 14 days after a trip ends (as Motive allows), the driver adds a bill with the day it was paid ("Forgot a bill? Add it", also on My expenses). It always waits for approval and is marked "Added after the trip". |
+| Approvals were hidden in tiles and lists. | **Needs your approval** at the top of the home screen: bills (approve in one tap, picking the account for office-paid ones), enquiries, and vehicle-check problems on running trips. |
+| The home screen built every figure (money, GPS, documents, activity) before it showed anything. | Phones show Today first; the figures load only when "Fleet, money, GPS and documents" is opened. On a computer they load just after the page opens. History on trips, bookings and bills also loads only when opened. |
+| GPS report and route history were 12-column tables on a phone. | Phones get one line per day (km bar, driving time, over-speed / no-duty / idle tags) and the day's route as a timeline of drives and stops. Tables stay on computers. |
+| No list of hotels and restaurants. | **Hotels & restaurants** (sidebar): contact, phone, town, address (placed on Google Maps) and tie-up terms. Shown on bookings and on the driver's duty when the trip passes through their town, and on the trip planner when within 5 km of the planned road, with the hotels near each night halt. |
+| Booking page crowded on phones. | The assign form folds away once a vehicle is assigned; the header actions get their own row; "No quote or invoice yet" replaces a misleading "Paid in excess". |
+
+Also: a "Send trip summary" WhatsApp button on a finished trip (when, km, extras at actuals).
+
+Next, if wanted: bill photo reading (amount and date from the photo), per-trip fuel economy on the trip sheet, partner bookings (hotel rooms per trip) and commission tracking.

@@ -95,7 +95,7 @@ class GpsAnalyticsTest extends TestCase
         foreach ([1, 2] as $visit) {   // the second visit reads what the first one cached
             $this->get('/gps/analytics?from=2026-11-23&to=2026-11-24')->assertOk()->assertSee('Suresh Kumar');
             $this->get('/insights')->assertOk();
-            $this->get('/')->assertOk()->assertSee('GPS this week');
+            $this->get('/dashboard/figures')->assertOk()->assertSee('GPS this week');
         }
         Cache::flush();
     }
