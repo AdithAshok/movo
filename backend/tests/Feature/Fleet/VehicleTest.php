@@ -6,6 +6,7 @@ use App\Domain\Audit\AuditLog;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehiclePhoto;
 use App\Domain\Identity\Models\User;
+use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Domain\Tenancy\Models\Organization;
 use App\Livewire\Fleet\VehicleTable;
@@ -167,5 +168,25 @@ class VehicleTest extends TestCase
         $photo = $this->inOrganization(fn () => VehiclePhoto::factory()->create(['vehicle_id' => $first->id]));
 
         $this->get("/vehicles/{$second->id}/photos/{$photo->id}")->assertNotFound();
+    }
+
+    public function test_the_office_updates_the_odometer_and_sees_the_current_km(): void
+    {
+        $this->travelTo(now('Asia/Kolkata')->setDate(2026, 12, 23)->setTime(10, 0));
+        $vehicle = app(CurrentOrganization::class)->runAs($this->organization, fn () => Vehicle::factory()->create());
+        $this->get("/vehicles/{$vehicle->id}")->assertOk()->assertSee('No reading yet.')->assertSee('Update odometer');
+
+        $this->post("/vehicles/{$vehicle->id}/odometer", ['reading_km' => 48352, 'read_at' => '2026-12-23T11:00'])->assertSessionHasErrors('read_at');   // in an hour
+        $this->post("/vehicles/{$vehicle->id}/odometer", ['reading_km' => 48352, 'read_at' => '2026-12-23T09:30', 'photo' => UploadedFile::fake()->image('odo.jpg')])
+            ->assertRedirect("/vehicles/{$vehicle->id}")->assertSessionHas('status', 'Odometer updated: 48,352 km.');
+        $this->get("/vehicles/{$vehicle->id}")->assertSeeInOrder(['Odometer', '48,352 km', 'Last reading 48,352 km on 23 Dec 2026, 09:30 (updated by hand)']);
+
+        $this->post("/vehicles/{$vehicle->id}/odometer", ['reading_km' => 48000, 'read_at' => '2026-12-23T09:45'])->assertSessionHasErrors('reading_km');   // odometers only go up
+        $reading = app(CurrentOrganization::class)->runAs($this->organization, fn () => OdometerReading::sole());
+        $this->assertSame(['manual', null, $this->owner->id], [$reading->source, $reading->duty_id, $reading->recorded_by]);
+        $this->assertNotNull($reading->photo_path);
+
+        $viewer = $this->addMember($this->organization, User::factory()->create(), 'Driver');
+        $this->actingAs($viewer)->post("/vehicles/{$vehicle->id}/odometer", ['reading_km' => 49000, 'read_at' => '2026-12-23T09:50'])->assertForbidden();
     }
 }

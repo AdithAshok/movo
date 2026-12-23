@@ -192,6 +192,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
             Route::post('vehicles/{vehicle}/archive', [VehicleController::class, 'archive'])->name('vehicles.archive');
             Route::post('vehicles/{vehicle}/restore', [VehicleController::class, 'restore'])->name('vehicles.restore');
+            Route::post('vehicles/{vehicle}/odometer', [VehicleController::class, 'odometer'])->name('vehicles.odometer');
             Route::post('vehicles/{vehicle}/photos', [VehiclePhotoController::class, 'store'])->name('vehicles.photos.store');
             Route::delete('vehicles/{vehicle}/photos/{photo}', [VehiclePhotoController::class, 'destroy'])->scopeBindings()->name('vehicles.photos.destroy');
         });

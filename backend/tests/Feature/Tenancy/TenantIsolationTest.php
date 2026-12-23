@@ -111,6 +111,7 @@ class TenantIsolationTest extends TestCase
             'vehicle update' => ['PUT', '/vehicles/{vehicle}'],
             'vehicle archive' => ['POST', '/vehicles/{vehicle}/archive'],
             'vehicle restore' => ['POST', '/vehicles/{vehicle}/restore'],
+            'vehicle odometer' => ['POST', '/vehicles/{vehicle}/odometer'],
             'vehicle photo upload' => ['POST', '/vehicles/{vehicle}/photos'],
             'vehicle photo' => ['GET', '/vehicles/{vehicle}/photos/{photo}'],
             'vehicle photo delete' => ['DELETE', '/vehicles/{vehicle}/photos/{photo}'],

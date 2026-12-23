@@ -8,13 +8,18 @@ use App\Domain\Fleet\Enums\Ownership;
 use App\Domain\Fleet\Enums\VehicleCategory;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\RegistrationNumber;
+use App\Domain\Maintenance\Maintenance;
+use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Domain\Tenancy\Models\Branch;
+use App\Support\Images;
 use App\Support\Money;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class VehicleController
@@ -40,7 +45,32 @@ class VehicleController
 
     public function show(Vehicle $vehicle): View
     {
-        return view('vehicles.show', ['vehicle' => $vehicle->load('photos', 'branch')]);
+        return view('vehicles.show', ['vehicle' => $vehicle->load('photos', 'branch'),
+            'lastReading' => OdometerReading::latestFor($vehicle->id), 'currentKm' => Maintenance::currentKm([$vehicle->id])[$vehicle->id] ?? null]);
+    }
+
+    /** The office reads the odometer off the dashboard: a reading of its own, not tied to a trip. Odometers only go up. */
+    public function odometer(Request $request, Vehicle $vehicle): RedirectResponse
+    {
+        $timezone = $this->current->get()->timezone;
+        $data = $request->validate([
+            'reading_km' => ['required', 'integer', 'between:0,9999999'],
+            'read_at' => ['required', 'date', 'before_or_equal:'.now($timezone)->format('Y-m-d H:i')],
+            'photo' => ['nullable', 'image', 'max:10240'],
+        ], ['reading_km.*' => 'Enter the km on the odometer, for example 48352.', 'read_at.before_or_equal' => 'The time cannot be in the future.']);
+        $last = OdometerReading::latestFor($vehicle->id);
+        if ($last && (int) $data['reading_km'] < $last->reading_km) {
+            throw ValidationException::withMessages(['reading_km' => 'The last reading was '.number_format($last->reading_km).' km on '
+                .$last->read_at->copy()->timezone($timezone)->format('d M Y').'. An odometer only goes up: check the number, or correct that trip\'s km.']);
+        }
+        $photo = $request->file('photo');
+        OdometerReading::create([
+            'vehicle_id' => $vehicle->id, 'reading_km' => (int) $data['reading_km'], 'read_at' => Carbon::parse($data['read_at'], $timezone)->utc(),
+            'source' => 'manual', 'recorded_by' => $request->user()->id,
+            'photo_path' => $photo ? Images::storeJpeg($photo, "orgs/{$vehicle->organization_id}/odometer/{$vehicle->id}")[0] : null,
+        ]);
+
+        return to_route('vehicles.show', $vehicle)->with('status', 'Odometer updated: '.number_format((int) $data['reading_km']).' km.');
     }
 
     public function edit(Vehicle $vehicle): View

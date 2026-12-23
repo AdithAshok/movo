@@ -58,6 +58,36 @@
         <div class="tab-pane show active" id="tab-overview" role="tabpanel" tabindex="0">
             <div class="row g-4">
                 <div class="col-lg-7">
+                    @php
+                        $tz = app(\App\Domain\Tenancy\CurrentOrganization::class)->get()->timezone;
+                        $sources = ['duty_start' => 'trip start', 'duty_end' => 'trip end', 'manual' => 'updated by hand', 'service' => 'service'];
+                    @endphp
+                    <x-card title="Odometer" class="mb-4" id="odometer">
+                        @if ($currentKm !== null)
+                            <p class="fs-3 fw-semibold num mb-0">{{ number_format($currentKm) }} km</p>
+                            <p class="small text-body-secondary mb-0">
+                                Last reading {{ number_format($lastReading->reading_km) }} km on {{ $lastReading->read_at->copy()->timezone($tz)->format('d M Y, H:i') }} ({{ $sources[$lastReading->source] ?? $lastReading->source }}){{ $currentKm > $lastReading->reading_km ? ', plus '.number_format($currentKm - $lastReading->reading_km).' km the GPS counted since' : '' }}.
+                            </p>
+                        @else
+                            <p class="text-body-secondary mb-0">No reading yet. Trips, services and an update here record one.</p>
+                        @endif
+                        @can('vehicles.manage')
+                            <details class="m-fold mt-3" @if ($errors->hasAny(['reading_km', 'read_at', 'photo'])) open @endif>
+                                <summary>Update odometer</summary>
+                                <div class="m-fold-body">
+                                    <form method="POST" action="{{ route('vehicles.odometer', $vehicle) }}" enctype="multipart/form-data" novalidate>
+                                        @csrf
+                                        <div class="row g-2">
+                                            <div class="col-sm-6"><x-input name="reading_km" label="Odometer now (km)" inputmode="numeric" class="num" required :value="old('reading_km', $currentKm)" /></div>
+                                            <div class="col-sm-6"><x-input name="read_at" label="Read at" type="datetime-local" required :value="old('read_at', now($tz)->format('Y-m-d\TH:i'))" :max="now($tz)->format('Y-m-d\TH:i')" /></div>
+                                        </div>
+                                        <x-input name="photo" label="Photo of the odometer" type="file" accept="image/*" help="Optional." />
+                                        <x-button type="submit" icon="gauge">Save reading</x-button>
+                                    </form>
+                                </div>
+                            </details>
+                        @endcan
+                    </x-card>
                     <x-card title="Details">
                         <dl class="row mb-0">
                             @foreach ($details as $label => $value)
