@@ -11,7 +11,6 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -123,17 +122,7 @@ class JournalController
             'name' => ['required', 'string', 'max:100', Rule::unique('accounts')->where('organization_id', $this->current->require())],
             'type' => ['required', Rule::in(array_keys(Account::TYPES))],
         ], ['name.unique' => 'There is already an account with this name.']);
-        [$low, $high] = config("ledger.custom_codes.{$data['type']}");
-
-        $account = DB::transaction(function () use ($data, $low, $high) {
-            $last = Account::whereBetween('code', [(string) $low, (string) $high])->whereRaw('CHAR_LENGTH(code) = ?', [strlen((string) $low)])->lockForUpdate()->max('code');
-            $code = $last ? (int) $last + 1 : $low;
-            if ($code > $high) {
-                throw ValidationException::withMessages(['name' => 'No codes left for this type of account.']);
-            }
-
-            return Account::create(['code' => (string) $code, 'name' => $data['name'], 'type' => $data['type']]);
-        });
+        $account = Ledger::addAccount($data['name'], $data['type']);
 
         return to_route('money.journal.create')->with('status', "{$account->name} ({$account->code}) added.");
     }

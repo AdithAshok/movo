@@ -99,6 +99,22 @@ final class Ledger
         }
     }
 
+    /** An account the business adds itself, with the next free code in its type's range. */
+    public static function addAccount(string $name, string $type): Account
+    {
+        [$low, $high] = config("ledger.custom_codes.{$type}");
+
+        return DB::transaction(function () use ($name, $type, $low, $high) {
+            $last = Account::whereBetween('code', [(string) $low, (string) $high])->whereRaw('CHAR_LENGTH(code) = ?', [strlen((string) $low)])->lockForUpdate()->max('code');
+            $code = $last ? (int) $last + 1 : $low;
+            if ($code > $high) {
+                throw ValidationException::withMessages(['name' => 'No codes left for this type of account.']);
+            }
+
+            return Account::create(['code' => (string) $code, 'name' => $name, 'type' => $type]);
+        });
+    }
+
     /** The date the books start (opening balances are dated then), or null before it is set. */
     public static function booksStart(): ?string
     {

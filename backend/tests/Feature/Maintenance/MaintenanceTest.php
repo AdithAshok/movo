@@ -138,7 +138,7 @@ class MaintenanceTest extends TestCase
             $this->assertNull($tyres->fresh()->last_done_km);
             $this->assertSame(48900, OdometerReading::latestFor($this->winger->id)->reading_km);
             $expense = Expense::sole();
-            $this->assertSame(['repair', 685000, 'approved', 'Service at Concorde Motors', $job->expense_id], [$expense->category->value, $expense->amount_minor, $expense->status->value, $expense->description, $expense->id]);
+            $this->assertSame(['repair', 685000, 'approved', 'Service at Concorde Motors', $job->expense_id], [$expense->category, $expense->amount_minor, $expense->status->value, $expense->description, $expense->id]);
             $this->assertSame(685000, Ledger::balance(Ledger::account('repairs')));
             $this->assertSame(-685000, Ledger::balance($bank));
             $this->assertSame(VehicleStatus::Available, $this->winger->fresh()->status());

@@ -23,10 +23,11 @@
                 <div class="col-sm-6">
                     <x-input name="category" label="Category" type="select" required :onchange="$billableJs">
                         <option value="">Choose…</option>
-                        @foreach (ExpenseCategory::options() as $value => $label)
+                        @foreach (\App\Domain\Ledger\Models\MoneyCategory::options('expense') as $value => $label)
                             <option value="{{ $value }}" @selected(old('category') === $value)>{{ $label }}</option>
                         @endforeach
                     </x-input>
+                    @can('money.manage')<p class="small text-body-secondary mt-n2 mb-0">Not in the list? <a href="{{ route('money.categories') }}">Add a category</a>.</p>@endcan
                 </div>
                 <div class="col-sm-6">
                     <x-input name="amount" label="Amount" prefix="₹" inputmode="decimal" class="num" required />

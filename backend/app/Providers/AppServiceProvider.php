@@ -21,8 +21,10 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Push;
 use App\Domain\Identity\Roles;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\Income;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Models\JournalLine;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Domain\Maintenance\Models\MaintenanceJob;
 use App\Domain\Maintenance\Models\ServiceSchedule;
 use App\Domain\Operations\Models\Duty;
@@ -112,6 +114,8 @@ class AppServiceProvider extends ServiceProvider
             'maintenance_job' => MaintenanceJob::class,
             'partner' => Partner::class,
             'partner_category' => PartnerCategory::class,
+            'income' => Income::class,          // Statements::byCategory joins on this name
+            'money_category' => MoneyCategory::class,
         ]);
 
         Paginator::useBootstrapFive();

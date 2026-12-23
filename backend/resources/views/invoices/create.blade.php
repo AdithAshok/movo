@@ -55,7 +55,7 @@
                 <div class="form-check d-flex justify-content-between gap-3 py-1">
                     <span>
                         <input class="form-check-input" type="checkbox" name="expenses[]" value="{{ $expense->id }}" id="expense-{{ $expense->id }}" @checked(in_array((string) $expense->id, $checkedCharges, true))>
-                        <label class="form-check-label" for="expense-{{ $expense->id }}">{{ $expense->category->label() }} · {{ $expense->spent_on->format('d M') }}@if ($expense->description) · {{ $expense->description }}@endif</label>
+                        <label class="form-check-label" for="expense-{{ $expense->id }}">{{ $expense->categoryName() }} · {{ $expense->spent_on->format('d M') }}@if ($expense->description) · {{ $expense->description }}@endif</label>
                     </span>
                     <span class="num">{{ Money::format($expense->amount_minor) }}</span>
                 </div>

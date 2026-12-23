@@ -49,6 +49,8 @@
                 <li class="nav-item"><x-nav-link route="money.profit" icon="chart-column">Profit</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="money.accounts" active="money.accounts*|money.entries.*" icon="wallet">Money accounts</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="money.drivers" active="money.drivers*" icon="hand-coins">Driver accounts</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="money.incomes" active="money.incomes*" icon="banknote">Income</x-nav-link></li>
+                <li class="nav-item"><x-nav-link route="money.by-category" active="money.by-category|money.categories*" icon="chart-pie">By category</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="money.pnl" icon="trending-up">Profit and loss</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="money.balance-sheet" icon="landmark">Balance sheet</x-nav-link></li>
                 <li class="nav-item"><x-nav-link route="money.receivables" active="money.receivables|money.statement" icon="clock">Customers who owe</x-nav-link></li>

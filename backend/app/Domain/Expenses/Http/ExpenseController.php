@@ -82,7 +82,7 @@ class ExpenseController
     public function update(Request $request, Expense $expense): RedirectResponse
     {
         $data = $request->validate([
-            ...collect(Expenses::rules())->except(['receipt', 'receipt.*'])->all(),
+            ...collect(Expenses::rules($expense->category))->except(['receipt', 'receipt.*'])->all(),
             'spent_on' => ['required', 'date', 'before_or_equal:'.$this->current->today()->toDateString()],
             'billable' => ['boolean'],
         ], Expenses::messages() + ['spent_on.before_or_equal' => 'The date cannot be in the future.']);

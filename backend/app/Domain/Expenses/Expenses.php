@@ -10,6 +10,7 @@ use App\Domain\Identity\Push;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Models\VehiclePosition;
 use App\Domain\Tenancy\CurrentOrganization;
@@ -29,14 +30,15 @@ use Throwable;
 final class Expenses
 {
     /**
-     * Validation rules shared by the office form and the driver's phone form.
+     * Validation rules shared by the office form and the driver's phone form. $keep: the expense's own
+     * category when it is being corrected, still allowed if it has since been hidden.
      *
      * @return array<string, mixed>
      */
-    public static function rules(): array
+    public static function rules(?string $keep = null): array
     {
         return [
-            'category' => ['required', Rule::enum(ExpenseCategory::class)],
+            'category' => ['required', Rule::in(array_keys(MoneyCategory::options('expense', $keep)))],
             'amount' => ['required', 'string', 'max:20'],
             'litres' => ['nullable', 'numeric', 'between:0.1,999'],
             'full_tank' => ['boolean'],
@@ -76,15 +78,16 @@ final class Expenses
         if (! $amount) {
             throw ValidationException::withMessages(['amount' => 'Enter an amount in rupees, for example 1250 or 1250.50.']);
         }
-        $category = ExpenseCategory::from($data['category']);
+        $category = $data['category'];
+        $fuel = $category === ExpenseCategory::Fuel->value;
 
         $expense = new Expense([
             ...collect($data)->only(['spent_on', 'paid_by', 'paid_from_account_id', 'vehicle_id', 'duty_id', 'driver_id', 'description'])->all(),
             'category' => $category,
             'amount_minor' => $amount,
-            'litres' => $category === ExpenseCategory::Fuel ? ($data['litres'] ?? null) : null,
-            'full_tank' => $category === ExpenseCategory::Fuel && (bool) ($data['full_tank'] ?? false),
-            'billable' => (bool) ($data['billable'] ?? $category->billableByDefault()),
+            'litres' => $fuel ? ($data['litres'] ?? null) : null,
+            'full_tank' => $fuel && (bool) ($data['full_tank'] ?? false),
+            'billable' => (bool) ($data['billable'] ?? ExpenseCategory::tryFrom($category)?->billableByDefault() ?? false),
         ]);
         $expense->forceFill([
             'submitted_by' => $by->id,
@@ -92,7 +95,7 @@ final class Expenses
             'decided_by' => $approve ? $by->id : null,
             'decided_at' => $approve ? now() : null,
         ]);
-        if ($category === ExpenseCategory::Fuel && isset($data['vehicle_id']) && $data['spent_on'] === app(CurrentOrganization::class)->today()->toDateString()) {
+        if ($fuel && isset($data['vehicle_id']) && $data['spent_on'] === app(CurrentOrganization::class)->today()->toDateString()) {
             // Entered at the pump: keep where the vehicle was and its GPS km, for km per litre and fill checks.
             $fix = VehiclePosition::where('vehicle_id', $data['vehicle_id'])->where('fixed_at', '>=', now()->subMinutes(30))->latest('fixed_at')->first();
             if ($fix) {
@@ -121,7 +124,7 @@ final class Expenses
         }
         if (! $approve) {
             Push::office('expenses.approve', 'Bill to approve: '.Money::format($expense->amount_minor),
-                "{$category->label()} from {$by->name}".($expense->description ? " · {$expense->description}" : ''), route('expenses.show', $expense), $by);
+                $expense->categoryName()." from {$by->name}".($expense->description ? " · {$expense->description}" : ''), route('expenses.show', $expense), $by);
         }
 
         return $expense;
@@ -151,7 +154,7 @@ final class Expenses
     public static function change(Expense $expense, array $data, User $by): void
     {
         $amount = Money::toMinor($data['amount']) ?: throw ValidationException::withMessages(['amount' => 'Enter an amount in rupees, for example 1250 or 1250.50.']);
-        $category = ExpenseCategory::from($data['category']);
+        $category = $data['category'];
 
         DB::transaction(function () use ($expense, $data, $amount, $category, $by) {
             $locked = Expense::lockForUpdate()->findOrFail($expense->id);
@@ -164,7 +167,7 @@ final class Expenses
             $expense->fill([
                 'category' => $category, 'amount_minor' => $amount, 'spent_on' => $data['spent_on'], 'paid_by' => $data['paid_by'],
                 'paid_from_account_id' => $data['paid_by'] === 'office' ? ($data['paid_from_account_id'] ?? $expense->paid_from_account_id) : null,
-                'litres' => $category === ExpenseCategory::Fuel ? ($data['litres'] ?? null) : null,
+                'litres' => $category === ExpenseCategory::Fuel->value ? ($data['litres'] ?? null) : null,
                 'billable' => (bool) ($data['billable'] ?? false), 'description' => $data['description'] ?? null,
             ]);
             if (! $expense->isDirty()) {
@@ -174,7 +177,7 @@ final class Expenses
             if ($locked->status === ExpenseStatus::Approved) {
                 $today = app(CurrentOrganization::class)->today()->toDateString();
                 if ($entry = self::entry($expense)) {
-                    Ledger::reverse($entry, $today, 'Expense corrected: '.$expense->category->label(), $by);
+                    Ledger::reverse($entry, $today, 'Expense corrected: '.$expense->categoryName(), $by);
                 }
                 self::post($expense, $by);
             }
@@ -203,6 +206,13 @@ final class Expenses
         });
     }
 
+    /** The line in the books the expense's category posts to. */
+    private static function account(Expense $expense): Account
+    {
+        return (MoneyCategory::byKey('expense', $expense->category)
+            ?? throw ValidationException::withMessages(['category' => 'This expense\'s category no longer exists. Choose another.']))->account;
+    }
+
     /**
      * Book an approved expense: debit the expense account (with vehicle / duty / booking / driver for
      * profit reports); credit the money account it was paid from, or the driver's account when the
@@ -225,8 +235,8 @@ final class Expenses
 
         // The first booking keeps the plain key; a correction posts under the next number.
         $booked = JournalEntry::where('source_type', $expense->getMorphClass())->where('source_id', $expense->id)->whereNull('reversal_of_id')->count();
-        Ledger::post("expense:{$expense->id}".($booked ? ':'.($booked + 1) : ''), $expense->spent_on->toDateString(), $expense->category->label().($memo ? ": {$memo}" : ''), [
-            ['account' => config("ledger.expense_accounts.{$expense->category->value}"), 'debit' => $expense->amount_minor, 'memo' => $memo, ...$dimensions],
+        Ledger::post("expense:{$expense->id}".($booked ? ':'.($booked + 1) : ''), $expense->spent_on->toDateString(), $expense->categoryName().($memo ? ": {$memo}" : ''), [
+            ['account' => self::account($expense), 'debit' => $expense->amount_minor, 'memo' => $memo, ...$dimensions],
             ['account' => $paidFrom ?? 'drivers', 'credit' => $expense->amount_minor, 'memo' => $memo, ...$dimensions],
         ], $expense, $by);
     }

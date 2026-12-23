@@ -6,11 +6,11 @@
     $status = $expense->status;
 @endphp
 
-<x-layouts::app :title="$expense->category->label().' '.Money::format($expense->amount_minor)">
+<x-layouts::app :title="$expense->categoryName().' '.Money::format($expense->amount_minor)">
     <div class="page-header">
         <div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <h1>{{ $expense->category->label() }} · {{ Money::format($expense->amount_minor) }}</h1>
+                <h1>{{ $expense->categoryName() }} · {{ Money::format($expense->amount_minor) }}</h1>
                 <x-status :tone="$status->tone()" :icon="$status->icon()">{{ $status->label() }}</x-status>
             </div>
             <p class="text-body-secondary mb-0 mt-1">{{ $expense->spent_on->format('d M Y') }}@if ($expense->description) · {{ $expense->description }}@endif</p>
@@ -74,8 +74,8 @@
                                 <div class="row g-2">
                                     <div class="col-sm-6">
                                         <x-input name="category" label="What for?" type="select" required>
-                                            @foreach (\App\Domain\Expenses\Enums\ExpenseCategory::options() as $value => $label)
-                                                <option value="{{ $value }}" @selected($val('category', $expense->category->value) === $value)>{{ $label }}</option>
+                                            @foreach (\App\Domain\Ledger\Models\MoneyCategory::options('expense', $expense->category) as $value => $label)
+                                                <option value="{{ $value }}" @selected($val('category', $expense->category) === $value)>{{ $label }}</option>
                                             @endforeach
                                         </x-input>
                                     </div>
@@ -116,7 +116,7 @@
                             <x-button variant="secondary" icon="file-text" :href="route('expenses.receipt', [$expense, $n])" target="_blank" rel="noopener">Open PDF {{ $n + 1 }}</x-button>
                         @else
                             <a href="{{ route('expenses.receipt', [$expense, $n]) }}" target="_blank" rel="noopener">
-                                <img src="{{ route('expenses.receipt', [$expense, $n]) }}" alt="Receipt {{ $n + 1 }} for {{ $expense->category->label() }}, {{ Money::format($expense->amount_minor) }}" class="img-fluid rounded border" loading="lazy">
+                                <img src="{{ route('expenses.receipt', [$expense, $n]) }}" alt="Receipt {{ $n + 1 }} for {{ $expense->categoryName() }}, {{ Money::format($expense->amount_minor) }}" class="img-fluid rounded border" loading="lazy">
                             </a>
                         @endif
                     </div>

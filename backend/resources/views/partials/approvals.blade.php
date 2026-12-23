@@ -52,7 +52,7 @@
                         <div class="d-flex gap-2">
                             <span class="m-icon-tile bg-primary-subtle text-primary-emphasis" aria-hidden="true"><x-icon name="receipt" size="18" /></span>
                             <a href="{{ route('expenses.show', $bill) }}" class="flex-grow-1 text-reset text-decoration-none" style="min-width: 0">
-                                <span class="d-flex justify-content-between gap-2"><span class="fw-semibold">{{ $bill->category->label() }}</span><span class="fw-bold num">{{ Money::format($bill->amount_minor) }}</span></span>
+                                <span class="d-flex justify-content-between gap-2"><span class="fw-semibold">{{ $bill->categoryName() }}</span><span class="fw-bold num">{{ Money::format($bill->amount_minor) }}</span></span>
                                 <span class="m-sub d-block text-truncate">{{ $bill->driver?->name ?? 'Office' }} · {{ $bill->paid_by === 'driver' ? 'driver paid' : 'office paid' }} · {{ $bill->spent_on->format('d M') }}@if ($bill->duty) · {{ $bill->duty->number }}@endif @if ($bill->description) · {{ $bill->description }}@endif</span>
                             </a>
                         </div>

@@ -19,8 +19,10 @@ use App\Domain\Fleet\Models\VehiclePhoto;
 use App\Domain\Identity\Models\Invitation;
 use App\Domain\Identity\Models\User;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\Income;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Models\JournalLine;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Domain\Maintenance\Models\MaintenanceJob;
 use App\Domain\Maintenance\Models\ServiceSchedule;
 use App\Domain\Operations\Models\Duty;
@@ -89,6 +91,8 @@ class TenantIsolationTest extends TestCase
             'place' => [Place::class],
             'partner' => [Partner::class],
             'partner category' => [PartnerCategory::class],
+            'money category' => [MoneyCategory::class],
+            'income' => [Income::class],
             'trip share' => [TripShare::class],
             'ai request' => [AiRequest::class],
         ];
@@ -190,6 +194,9 @@ class TenantIsolationTest extends TestCase
             'partner update' => ['PUT', '/partners/{partner}'],
             'partner archive' => ['POST', '/partners/{partner}/archive'],
             'partner category update' => ['PUT', '/partners/categories/{category}'],
+            'money category update' => ['PUT', '/money/categories/{moneyCategory}'],
+            'income void' => ['POST', '/money/income/{income}/void'],
+            'income receipt' => ['GET', '/money/income/{income}/receipt'],
             'expense change' => ['PUT', '/expenses/{expense}'],
             'duty history' => ['GET', '/history/duty/{duty}'],
             'booking history' => ['GET', '/history/booking/{booking}'],
@@ -215,6 +222,8 @@ class TenantIsolationTest extends TestCase
                 '{place}' => Place::factory()->create()->id,
                 '{partner}' => Partner::factory()->create()->id,
                 '{category}' => PartnerCategory::factory()->create()->id,
+                '{moneyCategory}' => MoneyCategory::factory()->create()->id,
+                '{income}' => Income::factory()->create(['receipt_path' => 'x.jpg'])->id,
                 ...(function () {
                     $quotation = Quotation::factory()->create();
 

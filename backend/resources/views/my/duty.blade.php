@@ -115,7 +115,7 @@
                 @foreach ($duty->expenses as $expense)
                     <li class="list-group-item">
                         <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span>{{ $expense->category->label() }} · <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span></span>
+                            <span>{{ $expense->categoryName() }} · <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span></span>
                             <x-status :tone="$expense->status->tone()" :icon="$expense->status->icon()">{{ $expense->status->label() }}</x-status>
                         </div>
                         @if ($expense->reject_reason)<div class="small text-danger-emphasis mt-1">{{ $expense->reject_reason }}</div>@endif

@@ -109,7 +109,7 @@
                             @foreach ($duty->expenses as $expense)
                                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                                     <span>
-                                        @can('expenses.view')<a href="{{ route('expenses.show', $expense) }}">{{ $expense->category->label() }}</a>@else{{ $expense->category->label() }}@endcan
+                                        @can('expenses.view')<a href="{{ route('expenses.show', $expense) }}">{{ $expense->categoryName() }}</a>@else{{ $expense->categoryName() }}@endcan
                                         <span class="small text-body-secondary">· {{ $expense->paid_by === 'driver' ? 'driver paid' : 'office paid' }}@if ($expense->billable) · charge customer @endif</span>
                                     </span>
                                     <span class="d-flex align-items-center gap-2">

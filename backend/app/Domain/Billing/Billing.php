@@ -50,7 +50,7 @@ final class Billing
 
         $duties = $booking->duties()->with(['startReading', 'endReading'])->where('status', DutyStatus::Completed)->get();
         $actualKm = $duties->isNotEmpty() ? (int) $duties->sum(fn (Duty $d) => $d->kilometres() ?? 0) : null;
-        $permitsAtActuals = $charges->contains(fn (Expense $e) => in_array($e->category, [ExpenseCategory::Permit, ExpenseCategory::BorderTax], true));
+        $permitsAtActuals = $charges->contains(fn (Expense $e) => in_array($e->category, [ExpenseCategory::Permit->value, ExpenseCategory::BorderTax->value], true));
 
         $trip = QuoteCalculator::calculate([
             ...$quote->only(['basis', 'base_minor', 'included_km', 'extra_km_minor', 'days', 'nights', 'driver_bata_minor', 'night_halt_minor', 'discount_minor']),
@@ -105,7 +105,7 @@ final class Billing
             }
             foreach ($charges as $expense) {
                 InvoiceLine::create(['invoice_id' => $invoice->id, 'position' => ++$position, 'kind' => 'charge', 'expense_id' => $expense->id,
-                    'label' => $expense->category->label(), 'detail' => trim($expense->spent_on->format('d M').' '.($expense->description ?? '')),
+                    'label' => $expense->categoryName(), 'detail' => trim($expense->spent_on->format('d M').' '.($expense->description ?? '')),
                     'amount_minor' => $expense->amount_minor]);
                 $expense->forceFill(['invoice_id' => $invoice->id])->save();
             }

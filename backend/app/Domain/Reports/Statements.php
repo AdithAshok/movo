@@ -5,6 +5,7 @@ namespace App\Domain\Reports;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalLine;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Domain\Parties\Models\Party;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -37,6 +38,43 @@ final class Statements
         $expense = array_sum(array_column($rows['expense'], 'amount'));
 
         return [...$rows, 'income_total' => $income, 'expense_total' => $expense, 'profit' => $income - $expense];
+    }
+
+    /**
+     * Income and expenses of a period by category, from the books, so the totals equal profit and loss. A line
+     * booked from an expense or an income takes that record's category (a corrected category moves its
+     * reversal too); other lines (invoices, driver pay, depreciation) take the category posting to their
+     * account, or the account's own name.
+     *
+     * @return array{income: list<array{label: string, amount: int}>, expense: list<array{label: string, amount: int}>, income_total: int, expense_total: int, profit: int}
+     */
+    public static function byCategory(string $from, string $to, ?int $vehicleId = null, ?int $driverId = null): array
+    {
+        $lines = JournalLine::query()
+            ->join('journal_entries as e', 'e.id', '=', 'journal_lines.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'journal_lines.account_id')
+            ->leftJoin('expenses as x', fn ($j) => $j->on('x.id', '=', 'e.source_id')->where('e.source_type', 'expense'))
+            ->leftJoin('incomes as i', fn ($j) => $j->on('i.id', '=', 'e.source_id')->where('e.source_type', 'income'))
+            ->whereIn('a.type', ['income', 'expense'])->whereBetween('e.entry_date', [$from, $to])
+            ->when($vehicleId, fn ($q) => $q->where('journal_lines.vehicle_id', $vehicleId))
+            ->when($driverId, fn ($q) => $q->where('journal_lines.driver_id', $driverId))
+            ->groupBy('a.type', 'a.name', 'journal_lines.account_id', 'x.category', 'i.category')
+            ->selectRaw('a.type, a.name, journal_lines.account_id, x.category AS x_cat, i.category AS i_cat, SUM(journal_lines.debit_minor) AS d, SUM(journal_lines.credit_minor) AS c')
+            ->toBase()->get();
+
+        $categories = MoneyCategory::listed();
+        $rows = ['income' => [], 'expense' => []];
+        foreach ($lines as $line) {
+            $key = $line->x_cat ?? $line->i_cat ?? $categories->first(fn ($c) => $c->type === $line->type && $c->account_id === (int) $line->account_id)?->key;
+            $label = $key ? MoneyCategory::label($line->type, $key) : $line->name;
+            $amount = $line->type === 'income' ? (int) $line->c - (int) $line->d : (int) $line->d - (int) $line->c;
+            $rows[$line->type][$label] = ($rows[$line->type][$label] ?? 0) + $amount;
+        }
+        $list = fn (array $byLabel) => collect($byLabel)->filter()->sortDesc()->map(fn ($amount, $label) => ['label' => (string) $label, 'amount' => $amount])->values()->all();
+        $income = array_sum($rows['income']);
+        $expense = array_sum($rows['expense']);
+
+        return ['income' => $list($rows['income']), 'expense' => $list($rows['expense']), 'income_total' => $income, 'expense_total' => $expense, 'profit' => $income - $expense];
     }
 
     /**

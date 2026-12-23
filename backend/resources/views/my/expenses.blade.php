@@ -35,7 +35,7 @@
             @foreach ($expenses as $expense)
                 <li class="list-group-item py-3">
                     <div class="d-flex justify-content-between align-items-center gap-2">
-                        <span><span class="fw-medium">{{ $expense->category->label() }}</span> · <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span></span>
+                        <span><span class="fw-medium">{{ $expense->categoryName() }}</span> · <span class="num">{{ \App\Support\Money::format($expense->amount_minor) }}</span></span>
                         <x-status :tone="$expense->status->tone()" :icon="$expense->status->icon()">{{ $expense->status->label() }}</x-status>
                     </div>
                     <div class="small text-body-secondary">

@@ -3,11 +3,11 @@
 namespace App\Domain\Expenses\Models;
 
 use App\Domain\Audit\Audited;
-use App\Domain\Expenses\Enums\ExpenseCategory;
 use App\Domain\Expenses\Enums\ExpenseStatus;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\User;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\BelongsToOrganization;
@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $organization_id added by the $table->tenant() migration helper, which Larastan cannot read
  * @property Carbon $spent_on
- * @property ExpenseCategory $category
+ * @property string $category a MoneyCategory key: the built-in ones are ExpenseCategory's values
  * @property ExpenseStatus $status
  * @property int $amount_minor
  * @property Carbon|null $decided_at
@@ -50,7 +50,7 @@ class Expense extends Model
     {
         return [
             'full_tank' => 'boolean', 'gps_km' => 'float', 'latitude' => 'float', 'longitude' => 'float',
-            'spent_on' => 'date', 'category' => ExpenseCategory::class, 'status' => ExpenseStatus::class,
+            'spent_on' => 'date', 'status' => ExpenseStatus::class,
             'amount_minor' => 'integer', 'billable' => 'boolean', 'decided_at' => 'datetime', 'more_receipts' => 'array',
         ];
     }
@@ -65,9 +65,14 @@ class Expense extends Model
         return $this->receipt_path ? [['path' => $this->receipt_path, 'mime' => (string) $this->receipt_mime], ...($this->more_receipts ?? [])] : [];
     }
 
+    public function categoryName(): string
+    {
+        return MoneyCategory::label('expense', $this->category);
+    }
+
     public function auditName(): string
     {
-        return $this->category->label().' '.Money::format($this->amount_minor);
+        return $this->categoryName().' '.Money::format($this->amount_minor);
     }
 
     /** @return BelongsTo<Vehicle, $this> */

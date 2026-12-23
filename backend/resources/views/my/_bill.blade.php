@@ -5,7 +5,7 @@
     @csrf
     <x-input name="category" label="What for?" type="select" required>
         <option value="">Choose…</option>
-        @foreach (\App\Domain\Expenses\Enums\ExpenseCategory::options() as $value => $label)
+        @foreach (\App\Domain\Ledger\Models\MoneyCategory::options('expense') as $value => $label)
             <option value="{{ $value }}" @selected(old('category') === $value)>{{ $label }}</option>
         @endforeach
     </x-input>

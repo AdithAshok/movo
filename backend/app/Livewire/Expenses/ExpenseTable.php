@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Expenses;
 
-use App\Domain\Expenses\Enums\ExpenseCategory;
 use App\Domain\Expenses\Enums\ExpenseStatus;
 use App\Domain\Expenses\Models\Expense;
+use App\Domain\Ledger\Models\MoneyCategory;
 use App\Livewire\DataTable\Column;
 use App\Livewire\DataTable\DataTable;
 use App\Livewire\DataTable\Filter;
@@ -42,7 +42,7 @@ class ExpenseTable extends DataTable
             Column::make('spent_on', 'Date')->sortable()
                 ->format(fn (Expense $e) => new HtmlString('<a href="'.e(route('expenses.show', $e)).'" class="fw-medium text-nowrap">'.e($e->spent_on->format('d M Y')).'</a>'))
                 ->export(fn (Expense $e) => $e->spent_on->toDateString()),
-            Column::make('category', 'Category')->format(fn (Expense $e) => $e->category->label()),
+            Column::make('category', 'Category')->format(fn (Expense $e) => $e->categoryName()),
             Column::make('amount_minor', 'Amount')->sortable()->numeric()
                 ->format(fn (Expense $e) => Money::format($e->amount_minor))
                 ->export(fn (Expense $e) => Money::toInput($e->amount_minor)),
@@ -63,7 +63,7 @@ class ExpenseTable extends DataTable
     {
         return [
             Filter::make('status', 'Status', ExpenseStatus::options(), fn (Builder $q, string $v) => $q->where('status', $v)),
-            Filter::make('category', 'Category', ExpenseCategory::options(), fn (Builder $q, string $v) => $q->where('category', $v)),
+            Filter::make('category', 'Category', MoneyCategory::options('expense'), fn (Builder $q, string $v) => $q->where('category', $v)),
             Filter::make('paid_by', 'Paid by', ['driver' => 'Driver', 'office' => 'Office'], fn (Builder $q, string $v) => $q->where('paid_by', $v)),
         ];
     }
