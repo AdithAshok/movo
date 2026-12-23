@@ -18,6 +18,7 @@ use App\Domain\Identity\Listeners\RecordLoginEvent;
 use App\Domain\Identity\Models\Invitation;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Push;
 use App\Domain\Identity\Roles;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
@@ -39,6 +40,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Console\ServeCommand;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -71,6 +73,13 @@ class AppServiceProvider extends ServiceProvider
             : Password::min(10));
 
         Event::listen([Login::class, Failed::class, Logout::class, Lockout::class], RecordLoginEvent::class);
+
+        // Every bell notification also goes to the person's phones, after the response so nobody waits for it.
+        Event::listen(function (NotificationSent $event) {
+            if ($event->channel === 'database' && $event->notifiable instanceof User) {
+                defer(fn () => Push::send($event->notifiable, $event->response));
+            }
+        });
 
         // Short, stable names in polymorphic columns (audit_logs.subject_type, spatie model_type) instead of class names.
         Relation::morphMap([

@@ -124,7 +124,75 @@ document.querySelectorAll('[data-lazy]').forEach((box) => {
     if (box.tagName === 'DETAILS' ? box.open : box.offsetParent !== null) loadLazy(box);
 });
 
+// A tap shows at once: a thin bar at the top (html.is-loading) until the next page is in. Pages that never
+// come (a download, a cancelled form) clear it after 8 s; Back from the next page clears it too (pageshow).
+let loadingTimer;
+const startLoading = () => {
+    root.classList.add('is-loading');
+    clearTimeout(loadingTimer);
+    loadingTimer = setTimeout(() => root.classList.remove('is-loading'), 8000);
+};
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (link.target || link.hasAttribute('download') || link.hasAttribute('data-bs-toggle') || link.origin !== location.origin) return;
+    if (link.pathname === location.pathname && link.search === location.search && link.hash) return;   // a jump on this page
+    startLoading();
+});
+document.addEventListener('submit', (event) => { if (!event.defaultPrevented && !event.target.target) startLoading(); });
+window.addEventListener('pageshow', () => root.classList.remove('is-loading'));
+
 // Shows public/offline.html instead of the browser's error when the phone has no internet.
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
+// Alerts on this phone (web push). <div data-push="ask|settings">: "ask" boxes hide once alerts are on, blocked or put off.
+const pushKey = document.querySelector('meta[name=vapid-key]')?.content;
+const pushBoxes = document.querySelectorAll('[data-push]');
+const savePush = (method, subscription) => fetch('/push', {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+    body: JSON.stringify(subscription.toJSON()),
+});
+async function showPush() {
+    const subscription = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    const state = subscription ? 'on' : Notification.permission === 'denied' ? 'blocked' : 'off';
+    pushBoxes.forEach((box) => {
+        box.dataset.state = state;
+        box.hidden = box.dataset.push === 'ask' && (state !== 'off' || store.get('movo-push-later') === '1');
+    });
+    return subscription;
+}
+if (pushKey && pushBoxes.length && 'PushManager' in window && 'serviceWorker' in navigator) {
+    // shortcut: a shared phone keeps the last person's alerts until the next one opens a page with this box; staff phones are personal.
+    showPush().then((subscription) => subscription && savePush('POST', subscription));
+    document.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-push-later]')) {
+            store.set('movo-push-later', '1');
+            showPush();
+            return;
+        }
+        const on = event.target.closest('[data-push-on]');
+        const off = event.target.closest('[data-push-off]');
+        if (!on && !off) return;
+        (on || off).disabled = true;
+        const registration = await navigator.serviceWorker.ready;
+        try {
+            if (on) {
+                const key = Uint8Array.from(atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+                const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+                if (!(await savePush('POST', subscription)).ok) throw new Error('not saved');
+                window.movoToast('Alerts are on for this phone');
+            } else {
+                const subscription = await registration.pushManager.getSubscription();
+                if (subscription) await savePush('DELETE', subscription).then(() => subscription.unsubscribe());
+                window.movoToast('Alerts are off for this phone');
+            }
+        } catch {
+            window.movoToast(Notification.permission === 'denied' ? 'Notifications are blocked. Allow them for MOVO in the phone\'s settings.' : 'Could not change alerts. Check your connection and try again.', 'danger');
+        }
+        (on || off).disabled = false;
+        showPush();
+    });
 }

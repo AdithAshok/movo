@@ -32,6 +32,7 @@
             </x-card>
 
             <x-card title="Notifications" class="mt-4">
+                @include('partials.push', ['mode' => 'settings', 'why' => 'Duties, bills to approve, enquiries, GPS and document alerts, even when MOVO is closed.'])
                 <form method="POST" action="{{ route('account.notifications') }}">
                     @csrf
                     @method('PUT')

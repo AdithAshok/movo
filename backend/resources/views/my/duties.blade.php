@@ -16,6 +16,7 @@
         </div>
     </div>
     <x-session-status class="mb-3" />
+    @include('partials.push', ['why' => 'Know about a new duty the moment the office assigns it, even when MOVO is closed.'])
 
     @if ($current)
         @include('my._trip', ['duty' => $current])

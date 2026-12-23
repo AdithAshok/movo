@@ -583,3 +583,27 @@ details.m-fold > .m-fold-body { padding: 0 14px 14px; }
   .page-header:has(> div + div > :nth-child(3)) { flex-wrap: wrap; align-items: flex-start; }
   .page-header:has(> div + div > :nth-child(3)) > div + div { width: 100%; }
 }
+
+// The alerts box (partials/push): only the lines for its state. Not d-flex: that would beat the hidden attribute.
+.push-box { display: flex; flex-direction: row; align-items: center; gap: 1rem; }
+.push-box[hidden] { display: none; }
+@each $state in off, on, blocked {
+  [data-push][data-state=#{$state}] [data-when]:not([data-when=#{$state}]) { display: none !important; }
+}
+
+// Pages change like an app: the old page fades into the next instead of a blank moment (Chrome 126+, so the
+// Android app); the header and tab bar stay put. Other browsers change pages as before.
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .15s; }
+.app-header { view-transition-name: app-header; }
+.app-tabbar { view-transition-name: app-tabbar; }
+// A tap shows at once (resources/js/app.js): a thin bar at the top until the next page is in.
+html.is-loading::before {
+  content: ""; position: fixed; z-index: 2000; top: env(safe-area-inset-top, 0); left: 0; width: 100%; height: 3px;
+  background: var(--bs-primary); transform-origin: left; animation: movo-loading 8s cubic-bezier(.1, .7, .3, 1) forwards;
+}
+@keyframes movo-loading { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  html.is-loading::before { animation: none; transform: scaleX(.5); }
+}

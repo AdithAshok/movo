@@ -9,6 +9,7 @@ use App\Domain\Expenses\Models\Expense;
 use App\Domain\Fleet\Enums\Lifecycle;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Notifications\Alert;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
@@ -37,7 +38,7 @@ final class Duties
      */
     public static function assign(?Booking $booking, int $vehicleId, int $driverId, Carbon $from, Carbon $to, bool $confirmed, User $by, ?int $driverPay = null): Duty
     {
-        return DB::transaction(function () use ($booking, $vehicleId, $driverId, $from, $to, $confirmed, $by, $driverPay) {
+        $duty = DB::transaction(function () use ($booking, $vehicleId, $driverId, $from, $to, $confirmed, $by, $driverPay) {
             $vehicle = Vehicle::lockForUpdate()->findOrFail($vehicleId);
             $driver = Driver::lockForUpdate()->findOrFail($driverId);
 
@@ -62,6 +63,16 @@ final class Duties
                 'driver_pay_minor' => $driverPay,
             ]);
         });
+
+        $organization = app(CurrentOrganization::class)->get();
+        $driverUser = $duty->driver?->user;
+        if ($organization && $driverUser && $driverUser->id !== $by->id) {
+            $driverUser->notify(new Alert($organization->id, "New duty {$duty->number}",
+                trim(($booking ? $booking->route().' · ' : '').$from->copy()->timezone($organization->timezone)->format('D d M, g:i a').' · '.$duty->vehicle?->displayRegistration()),
+                route('my.duties.show', $duty)));
+        }
+
+        return $duty;
     }
 
     /** @return list<string> reasons the assignment is impossible */

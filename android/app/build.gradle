@@ -9,8 +9,8 @@ android {
         minSdk 23
         targetSdk 35
         // Bump both for every APK you hand out, or phones refuse to install it over the old one.
-        versionCode 3
-        versionName '1.2'   // 1.1: location sharing on duty; 1.2: rebuilt for the trips release, no app-side change
+        versionCode 4
+        versionName '1.3'   // 1.1: location sharing on duty; 1.2: rebuilt for the trips release; 1.3: alerts show as MOVO
     }
 
     // The same key must sign every APK: phones only accept an update signed like the installed app,

@@ -839,3 +839,15 @@ What was wrong on phones, and what changed:
 Also: a "Send trip summary" WhatsApp button on a finished trip (when, km, extras at actuals).
 
 Next, if wanted: bill photo reading (amount and date from the photo), per-trip fuel economy on the trip sheet, partner bookings (hotel rooms per trip) and commission tracking.
+
+### Feeling like an app (23 Dec 2026)
+
+A full native rewrite was weighed and not taken: MOVO has 188 routes and 141 screens with no API, and every feature would then be built twice (and a third time for iOS). Instead the Android app (a Trusted Web Activity) was made to behave like one:
+
+| Web-view tell | Change |
+|---|---|
+| A tap showed nothing until the next page arrived, then the page swapped at once. | A thin bar shows at the top the moment a link or form is tapped; pages fade into each other with the header and tab bar staying put (cross-document view transitions, Chrome 126+). |
+| No alerts outside the app; email is off on the server. | **Alerts on the phone** (web push): the driver hears of a new duty; whoever approves bills hears of a driver's bill; reviewers hear of a new enquiry. Every bell notification (GPS, documents, service) also goes to the phone. Turned on per phone from the home screen, My duties, or Account & security. App 1.3 shows them as MOVO, under the app's own notification permission. |
+| No internet page. | Already there (public/offline.html through public/sw.js). |
+
+Next, if drivers still lose bills or odometer photos on weak signal: a native driver app (7 screens, 13 actions) that keeps entries on the phone and sends them when the signal returns. The office stays on the web.

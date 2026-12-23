@@ -6,6 +6,7 @@ use App\Domain\Expenses\Enums\ExpenseCategory;
 use App\Domain\Expenses\Enums\ExpenseStatus;
 use App\Domain\Expenses\Models\Expense;
 use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Push;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
@@ -117,6 +118,10 @@ final class Expenses
         } catch (Throwable $e) {
             Storage::disk('local')->delete(array_column($stored, 'path'));   // no orphan files
             throw $e;
+        }
+        if (! $approve) {
+            Push::office('expenses.approve', 'Bill to approve: '.Money::format($expense->amount_minor),
+                "{$category->label()} from {$by->name}".($expense->description ? " · {$expense->description}" : ''), route('expenses.show', $expense), $by);
         }
 
         return $expense;

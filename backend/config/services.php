@@ -43,6 +43,13 @@ return [
         'map_id' => env('GOOGLE_MAPS_MAP_ID'),
     ],
 
+    // Alerts on the phone (web push). Make the pair once: php artisan tinker --execute="dump(Minishlink\\WebPush\\VAPID::createVapidKeys())".
+    // The public key goes to the browser; changing the pair cuts off every phone until it is turned on again.
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+    ],
+
     // MOVO AI (Claude). Without a key the AI page explains how to add one and calls nobody.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),

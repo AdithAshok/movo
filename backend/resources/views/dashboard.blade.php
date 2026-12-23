@@ -12,6 +12,7 @@
     </div>
     <x-session-status class="mb-3" />
     <x-error-summary class="mb-3" />
+    @include('partials.push')
     @include('partials.approvals')
     <div class="d-lg-none mb-4">
         @include('partials.today')

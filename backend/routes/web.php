@@ -40,6 +40,7 @@ use App\Domain\Tenancy\Models\Organization;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 // Sign-in, sign-up, password reset, email verification and 2FA routes come from Laravel Fortify.
@@ -101,6 +102,27 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
         return to_route('account.security')->with('status', 'Notification settings saved.');
     })->name('account.notifications');
+
+    // This phone or browser wants alerts (web push). The endpoint is the browser's own address for it.
+    Route::post('/push', function (Request $request) {
+        $data = $request->validate([
+            'endpoint' => ['required', 'url:https', 'max:500'],
+            'keys.p256dh' => ['required', 'string', 'max:255'],
+            'keys.auth' => ['required', 'string', 'max:255'],
+        ]);
+        DB::table('push_subscriptions')->updateOrInsert(['endpoint' => $data['endpoint']], [
+            'user_id' => $request->user()->id, 'public_key' => $data['keys']['p256dh'], 'auth_token' => $data['keys']['auth'],
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return response()->noContent();
+    })->name('push.store');
+
+    Route::delete('/push', function (Request $request) {
+        DB::table('push_subscriptions')->where('user_id', $request->user()->id)->where('endpoint', (string) $request->input('endpoint'))->delete();
+
+        return response()->noContent();
+    })->name('push.destroy');
 
     // Only notifications about the current organisation can be opened or cleared from here.
     Route::get('/notifications/{id}', function (string $id, Request $request, CurrentOrganization $current) {

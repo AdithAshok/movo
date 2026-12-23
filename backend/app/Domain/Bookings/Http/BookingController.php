@@ -10,6 +10,7 @@ use App\Domain\Bookings\Models\Quotation;
 use App\Domain\Fleet\Enums\VehicleCategory;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Phone;
+use App\Domain\Identity\Push;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Parties\Models\Party;
 use App\Domain\People\Models\Driver;
@@ -100,6 +101,10 @@ class BookingController
             session()->put("plan_km.{$booking->id}", $request->integer('plan_km'));   // the first quote starts from the planned km
         }
 
+        if (! $reviewer) {
+            Push::office('bookings.review', "Enquiry {$booking->number} to check", $booking->route().' · '.$booking->pickup_at->copy()->timezone($this->current->get()->timezone)->format('D d M, g:i a')." · from {$user->name}",
+                route('bookings.show', $booking), $user);
+        }
         if (! $user->can('bookings.view')) {
             return to_route('bookings.create')->with('status', "Enquiry {$booking->number} sent to the office for review. Thank you!");
         }
