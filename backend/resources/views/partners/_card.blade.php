@@ -1,7 +1,7 @@
-{{-- One hotel or restaurant: name, tie-up, call / WhatsApp / map. Needs $partner; km_off / km_along when found near a route. --}}
+{{-- One partner (hotel, homestay, restaurant, workshop…): name, tie-up, call / WhatsApp / map. Needs $partner; km_off / km_along when found near a route. --}}
 <li class="m-row-card">
     <div class="d-flex align-items-start gap-2">
-        <span class="m-icon-tile {{ $partner->type === 'hotel' ? 'bg-primary-subtle text-primary-emphasis' : 'bg-warning-subtle text-warning-emphasis' }}" aria-hidden="true"><x-icon :name="$partner->icon()" size="18" /></span>
+        <span class="m-icon-tile {{ ['stay' => 'bg-primary-subtle text-primary-emphasis', 'food' => 'bg-warning-subtle text-warning-emphasis', 'activity' => 'bg-success-subtle text-success-emphasis'][$partner->group()] ?? 'bg-secondary-subtle text-secondary-emphasis' }}" aria-hidden="true"><x-icon :name="$partner->icon()" size="18" /></span>
         <div class="flex-grow-1" style="min-width: 0">
             <p class="fw-semibold mb-0">{{ $partner->name }}
                 @if ($partner->has_tie_up)<span class="m-pill bg-success-subtle text-success-emphasis ms-1">Tie-up</span>@endif

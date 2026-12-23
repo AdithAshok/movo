@@ -121,7 +121,7 @@ class DatabaseSeeder extends Seeder
                         'amount_minor' => 2_000_00, 'method' => 'cash', 'account_id' => null, 'collected_by_driver_id' => $demoDriver->id, 'reference' => null, 'notes' => null], $owner);
                     NumberSequence::where('series', 'BK:2026-27')->update(['next_number' => 4]);
                     NumberSequence::where('series', 'DS:2026-27')->update(['next_number' => 3]);
-                    Partner::create(['type' => 'hotel', 'name' => 'Tea County Resort', 'place' => 'Munnar', 'contact_person' => 'Biju', 'phone' => '+919847033333',
+                    Partner::create(['type' => 'resort', 'name' => 'Tea County Resort', 'place' => 'Munnar', 'contact_person' => 'Biju', 'phone' => '+919847033333',
                         'has_tie_up' => true, 'tie_up' => "Deluxe room ₹2,800 with breakfast\nDriver room free · 10% commission"]);
                     Partner::create(['type' => 'restaurant', 'name' => 'Saravana Bhavan', 'place' => 'Munnar', 'phone' => '+919847044444', 'tie_up' => 'Group lunch ₹220 a head']);
                     Party::factory()->create(['kind' => 'company', 'name' => 'Sree Travels', 'contact_person' => 'Sreekumar',

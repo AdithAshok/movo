@@ -27,6 +27,7 @@ use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\DutyInspection;
 use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\Parties\Models\Partner;
+use App\Domain\Parties\Models\PartnerCategory;
 use App\Domain\Parties\Models\Party;
 use App\Domain\People\Models\Driver;
 use App\Domain\Telemetry\Models\GpsDay;
@@ -87,6 +88,7 @@ class TenantIsolationTest extends TestCase
             'gps day' => [GpsDay::class],
             'place' => [Place::class],
             'partner' => [Partner::class],
+            'partner category' => [PartnerCategory::class],
             'trip share' => [TripShare::class],
             'ai request' => [AiRequest::class],
         ];
@@ -187,6 +189,7 @@ class TenantIsolationTest extends TestCase
             'partner edit' => ['GET', '/partners/{partner}/edit'],
             'partner update' => ['PUT', '/partners/{partner}'],
             'partner archive' => ['POST', '/partners/{partner}/archive'],
+            'partner category update' => ['PUT', '/partners/categories/{category}'],
             'expense change' => ['PUT', '/expenses/{expense}'],
             'duty history' => ['GET', '/history/duty/{duty}'],
             'booking history' => ['GET', '/history/booking/{booking}'],
@@ -211,6 +214,7 @@ class TenantIsolationTest extends TestCase
                 '{party}' => Party::factory()->create()->id,
                 '{place}' => Place::factory()->create()->id,
                 '{partner}' => Partner::factory()->create()->id,
+                '{category}' => PartnerCategory::factory()->create()->id,
                 ...(function () {
                     $quotation = Quotation::factory()->create();
 

@@ -131,36 +131,8 @@
             <summary>{{ $late ? 'Forgot a bill? Add it' : 'Add an expense (toll, fuel, parking…)' }}</summary>
             <div class="m-fold-body">
                 @if ($late)<p class="m-sub mt-0 mb-3">Up to {{ \App\Domain\Operations\Http\MyDutyController::LATE_BILL_DAYS }} days after the trip. The office sees it marked "added after the trip" and approves it.</p>@endif
-                <form method="POST" action="{{ route('my.duties.expenses', $duty) }}" enctype="multipart/form-data" novalidate>
-                    @csrf
-                    <x-input name="category" label="What for?" type="select" required>
-                        <option value="">Choose…</option>
-                        @foreach (\App\Domain\Expenses\Enums\ExpenseCategory::options() as $value => $label)
-                            <option value="{{ $value }}" @selected(old('category') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </x-input>
-                    <x-input name="amount" label="Amount" prefix="₹" inputmode="decimal" class="form-control-lg num" required />
-                    @if ($late)
-                        <x-input name="spent_on" label="Day paid" type="date" required :value="$duty->actual_end_at->copy()->timezone($timezone)->toDateString()"
-                            :min="$duty->actual_start_at->copy()->timezone($timezone)->toDateString()" :max="now($timezone)->toDateString()" />
-                    @endif
-                    <x-input name="litres" label="Litres" inputmode="decimal" class="num" help="Only for fuel." />
-                    <x-checkbox name="full_tank" label="Filled the tank to full" :checked="(bool) old('full_tank')" />
-                    <fieldset class="mb-3">
-                        <legend class="form-label fs-6">Who paid?</legend>
-                        @foreach (['driver' => 'I paid (cash / UPI)', 'office' => 'Company paid (FASTag / card)'] as $value => $label)
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="paid_by" id="paid-by-{{ $value }}" value="{{ $value }}" @checked(old('paid_by', 'driver') === $value)>
-                                <label class="form-check-label" for="paid-by-{{ $value }}">{{ $label }}</label>
-                            </div>
-                        @endforeach
-                    </fieldset>
-                    {{-- No capture attribute: Android then offers the camera and the gallery. --}}
-                    <x-input name="receipt[]" id="receipt" label="Photos of the bill" type="file" accept="image/*,application/pdf" multiple
-                        :error="$errors->first('receipt') ?: $errors->first('receipt.*')" help="Take photos or choose from the gallery. Up to 5. Skip if there is no bill." />
-                    <x-input name="description" label="Note" help="e.g. Walayar toll." />
-                    <x-button type="submit" size="lg" icon="receipt" class="w-100">Send to office</x-button>
-                </form>
+                @include('my._bill', ['action' => route('my.duties.expenses', $duty),
+                    'day' => $late ? ['value' => $duty->actual_end_at->copy()->timezone($timezone)->toDateString(), 'min' => $duty->actual_start_at->copy()->timezone($timezone)->toDateString()] : null])
             </div>
         </details>
         @endif

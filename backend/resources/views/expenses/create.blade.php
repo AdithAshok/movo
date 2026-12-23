@@ -54,8 +54,8 @@
             <x-checkbox name="billable" label="Charge the customer at actuals" :checked="(bool) old('billable')"
                 help="Ticked by default for toll, parking, permit and border tax." />
 
-            <x-input name="duty_id" label="Duty" type="select" help="Picking a duty also sets its vehicle and driver.">
-                <option value="">No duty (vehicle cost)</option>
+            <x-input name="duty_id" label="Trip" type="select" help="Leave as no trip for a cost outside trips. Picking a trip also sets its vehicle and driver.">
+                <option value="">No trip (vehicle or office cost)</option>
                 @foreach ($duties as $d)
                     <option value="{{ $d->id }}" @selected((string) old('duty_id', $duty?->id) === (string) $d->id)>
                         {{ $d->number }} · {{ $d->planned_start_at->copy()->timezone($timezone)->format('d M') }} · {{ $d->vehicle->displayRegistration() }}

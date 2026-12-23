@@ -13,8 +13,10 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Ledger\Models\JournalLine;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Parties\Models\Partner;
+use App\Domain\Parties\Models\PartnerCategory;
 use App\Domain\Parties\Partners;
 use App\Domain\People\Models\Driver;
 use App\Domain\Reports\TripAccount;
@@ -174,6 +176,56 @@ class TripAccountTest extends TestCase
         $this->travel(15)->days();
         $this->actingAs($driverUser)->post("/my/duties/{$duty->id}/expenses", $bill + ['spent_on' => '2026-11-21'])->assertSessionHasErrors('duty');
         $this->get("/my/duties/{$duty->id}")->assertSee('goes through the office');
+    }
+
+    public function test_the_driver_sends_a_bill_that_is_not_for_a_trip_and_it_reaches_the_books(): void
+    {
+        $driverUser = $this->addMember($this->organization, User::factory()->create(), 'Driver');
+        $this->inOrganization(fn () => $this->suresh->forceFill(['user_id' => $driverUser->id])->save());
+        $vehicle = $this->inOrganization(fn () => Vehicle::factory()->create());
+
+        $this->actingAs($driverUser)->get('/my/expenses')->assertOk()->assertSee('Add a bill (diesel, toll, wash, repair…)')->assertSee('Which vehicle?');
+        $bill = ['category' => 'fuel', 'amount' => '3500', 'litres' => '38.5', 'paid_by' => 'driver', 'vehicle_id' => $vehicle->id, 'description' => 'Diesel at Angamaly'];
+        $this->post('/my/expenses', $bill)->assertSessionHasErrors('spent_on');
+        $this->post('/my/expenses', $bill + ['spent_on' => '2026-11-23'])->assertSessionHasErrors('spent_on');   // tomorrow
+        $this->post('/my/expenses', $bill + ['spent_on' => '2026-11-07'])->assertSessionHasErrors('spent_on');   // over 14 days ago
+        $this->post('/my/expenses', $bill + ['spent_on' => '2026-11-21'])->assertRedirect('/my/expenses')->assertSessionHasNoErrors();
+        $this->get('/my/expenses')->assertSee('Bill sent to the office for approval.')->assertSeeInOrder(['Fuel', '₹3,500.00', 'Awaiting approval', 'No trip'], false);
+
+        $expense = $this->inOrganization(fn () => Expense::sole());
+        $this->assertSame([null, $vehicle->id, $this->suresh->id, 'submitted'], [$expense->duty_id, $expense->vehicle_id, $expense->driver_id, $expense->status->value]);
+
+        // Approved, it is a fuel cost of that vehicle and money the office owes the driver.
+        $this->actingAs($this->owner)->post("/expenses/{$expense->id}/approve")->assertSessionHasNoErrors();
+        $this->inOrganization(function () use ($vehicle) {
+            $this->assertSame(-350000, DriverAccounts::balance($this->suresh));
+            $this->assertSame(350000, (int) JournalLine::where('vehicle_id', $vehicle->id)->sum('debit_minor'));
+        });
+    }
+
+    public function test_partner_categories_come_pre_filled_and_the_business_adds_its_own(): void
+    {
+        $this->get('/partners/categories')->assertOk()
+            ->assertSeeInOrder(['Stays', 'Homestay', 'Houseboat', 'Resort', 'Food', 'Highway meal stop', 'Things to do', 'Ayurveda centre / spa', 'For the vehicle', 'Fuel station']);
+        $this->get('/partners/create')->assertSee('Serviced villa')->assertSee('Mechanic / workshop');
+
+        $this->post('/partners/categories', ['name' => 'Glamping', 'group' => 'stay'])->assertSessionHasNoErrors();
+        $this->post('/partners/categories', ['name' => 'glamping', 'group' => 'food'])->assertSessionHasErrors('name');
+        $this->post('/partners', ['type' => 'glamping', 'name' => 'Vagamon Hills Camp', 'place' => 'Vagamon'])->assertSessionHasNoErrors();
+        $this->post('/partners', ['type' => 'houseboat', 'name' => 'Lake Queen', 'place' => 'Alappuzha'])->assertSessionHasNoErrors();
+        $this->post('/partners', ['type' => 'workshop', 'name' => 'Highway Motors', 'place' => 'Angamaly'])->assertSessionHasNoErrors();
+        $this->post('/partners', ['type' => 'spaceship', 'name' => 'Nowhere', 'place' => 'Kochi'])->assertSessionHasErrors('type');
+
+        $this->get('/partners?group=stay')->assertSee('Vagamon Hills Camp')->assertSee('Lake Queen')->assertDontSee('Highway Motors');
+        $this->get('/partners?type=glamping')->assertSee('Glamping · Vagamon')->assertDontSee('Lake Queen');
+
+        // Hidden from new places; the camp keeps it.
+        $glamping = $this->inOrganization(fn () => PartnerCategory::where('key', 'glamping')->sole());
+        $this->put("/partners/categories/{$glamping->id}", ['name' => 'Glamping tents', 'group' => 'stay', 'archived' => '1'])->assertSessionHasNoErrors();
+        $this->get('/partners/create')->assertDontSee('Glamping tents');
+        $camp = $this->inOrganization(fn () => Partner::where('name', 'Vagamon Hills Camp')->sole());
+        $this->get("/partners/{$camp->id}/edit")->assertSee('Glamping tents');
+        $this->get('/partners?q=Vagamon')->assertSee('Glamping tents · Vagamon');
     }
 
     public function test_hotels_and_restaurants_show_on_trips_through_their_town(): void

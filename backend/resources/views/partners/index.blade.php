@@ -1,10 +1,10 @@
 <x-layouts::app title="Hotels & restaurants">
     <x-page-header title="Hotels & restaurants">
-        <x-slot:description>Places we have contacts or tie-ups with. Bookings and trip plans through their town show them.</x-slot:description>
+        <x-slot:description>Stays, food, things to do and help for the vehicle that we have contacts or tie-ups with. Bookings and trip plans through their town show them.</x-slot:description>
         @can('parties.manage')
             <x-slot:actions>
-                <x-button variant="secondary" icon="utensils" :href="route('partners.create', ['type' => 'restaurant'])">Add restaurant</x-button>
-                <x-button icon="bed-double" :href="route('partners.create')">Add hotel</x-button>
+                <x-button variant="secondary" icon="tags" :href="route('partners.categories')">Categories</x-button>
+                <x-button icon="plus" :href="route('partners.create', array_filter(['type' => $type?->key]))">Add a place</x-button>
             </x-slot:actions>
         @endcan
     </x-page-header>
@@ -15,19 +15,21 @@
         <div class="input-group mb-2">
             <span class="input-group-text" aria-hidden="true"><x-icon name="search" /></span>
             <input type="search" id="partner-q" name="q" value="{{ $q }}" class="form-control" placeholder="Town or name, e.g. Munnar" autocomplete="off">
-            @if ($type)<input type="hidden" name="type" value="{{ $type }}">@endif
+            @if ($type)<input type="hidden" name="type" value="{{ $type->key }}">@elseif ($group)<input type="hidden" name="group" value="{{ $group }}">@endif
             <button type="submit" class="btn btn-secondary">Find</button>
         </div>
         <div class="m-chips" role="group" aria-label="Show">
-            @foreach (['' => 'All', ...\App\Domain\Parties\Models\Partner::TYPES] as $value => $label)
-                <a href="{{ route('partners.index', array_filter(['q' => $q, 'type' => $value])) }}" @class(["m-chip", "active" => (string) $type === (string) $value]) @if ((string) $type === (string) $value) aria-current="true" @endif>{{ $label === 'All' ? 'All' : $label.'s' }}</a>
+            @foreach (['' => 'All', ...\App\Domain\Parties\Models\PartnerCategory::GROUPS] as $value => $label)
+                @php $on = ! $type && (string) $group === (string) $value; @endphp
+                <a href="{{ route('partners.index', array_filter(['q' => $q, 'group' => $value])) }}" @class(['m-chip', 'active' => $on]) @if ($on) aria-current="true" @endif>{{ $label }}</a>
             @endforeach
+            @if ($type)<span class="m-chip active" aria-current="true">{{ $type->name }}</span>@endif
         </div>
     </form>
 
     @if ($partners->isEmpty())
-        <x-card><x-empty-state :title="$q ? 'Nothing in '.$q : 'No hotels or restaurants yet'" icon="bed-double">
-            Add the hotels and restaurants you send guests to, with the contact person and your tie-up terms. They then show on bookings and trip plans that pass through their town.
+        <x-card><x-empty-state :title="$q ? 'Nothing in '.$q : 'Nothing here yet'" icon="bed-double">
+            Add the hotels, homestays, houseboats, restaurants and workshops you use, with the contact person and your tie-up terms. They then show on bookings and trip plans that pass through their town.
         </x-empty-state></x-card>
     @else
         @foreach ($partners->groupBy(fn ($p) => $p->place ?: 'No town') as $town => $group)

@@ -851,3 +851,8 @@ A full native rewrite was weighed and not taken: MOVO has 188 routes and 141 scr
 | No internet page. | Already there (public/offline.html through public/sw.js). |
 
 Next, if drivers still lose bills or odometer photos on weak signal: a native driver app (7 screens, 13 actions) that keeps entries on the phone and sends them when the signal returns. The office stays on the web.
+
+### Bills outside a trip, partner categories (23 Dec 2026)
+
+- **Drivers' bills outside a trip** (diesel between trips, a wash, a puncture): My expenses → "Add a bill", with the day (up to 14 days back), the vehicle and the bill photo. It waits for approval like any bill; approved, it is the vehicle's cost and, when the driver paid, money the office owes the driver. The office's own form already took costs with no trip ("No trip (vehicle or office cost)").
+- **Partner categories**: Hotels & restaurants now has kinds of place in four groups (stays, food, things to do, for the vehicle), pre-filled from Kerala Tourism's classes (homestay, serviced villa, houseboat, Ayurveda centre) and the usual booking-site types (resort, apartment, cottage, hostel, camp...), plus workshops, tyre shops and fuel stations for the vehicle. The business adds, renames, regroups or hides its own (Hotels & restaurants → Categories). Stays show near night halts on trip plans.

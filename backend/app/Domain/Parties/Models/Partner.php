@@ -8,10 +8,11 @@ use Database\Factories\PartnerFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A hotel or restaurant the business has a contact or a tie-up with. Shown on trip plans and bookings
+ * A hotel, homestay, restaurant, workshop... (its category, PartnerCategory) the business has a contact or a tie-up with. Shown on trip plans and bookings
  * when it is on or near the route, so the office and drivers call people they already know.
  *
  * @property int $organization_id added by the $table->tenant() migration helper, which Larastan cannot read
@@ -29,8 +30,6 @@ class Partner extends Model
     /** @use HasFactory<PartnerFactory> */
     use HasFactory;
 
-    public const TYPES = ['hotel' => 'Hotel', 'restaurant' => 'Restaurant'];
-
     protected $fillable = ['type', 'name', 'place', 'address', 'latitude', 'longitude', 'contact_person', 'phone', 'tie_up', 'has_tie_up'];
 
     /** @return array<string, string> */
@@ -39,13 +38,25 @@ class Partner extends Model
         return ['latitude' => 'float', 'longitude' => 'float', 'has_tie_up' => 'boolean', 'archived_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<PartnerCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(PartnerCategory::class, 'type', 'key');   // the organisation scope keeps it to this business's list
+    }
+
     public function typeLabel(): string
     {
-        return self::TYPES[$this->type] ?? ucfirst($this->type);
+        // Before the business's list exists (PartnerCategory::listed), the built-in name.
+        return $this->category->name ?? PartnerCategory::DEFAULTS[$this->type][0] ?? ucfirst(str_replace('-', ' ', $this->type));
+    }
+
+    public function group(): string
+    {
+        return $this->category->group ?? PartnerCategory::DEFAULTS[$this->type][1] ?? 'stay';
     }
 
     public function icon(): string
     {
-        return $this->type === 'hotel' ? 'bed-double' : 'utensils';
+        return PartnerCategory::ICONS[$this->group()];
     }
 }

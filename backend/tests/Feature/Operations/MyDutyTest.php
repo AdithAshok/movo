@@ -71,7 +71,7 @@ class MyDutyTest extends TestCase
 
         $this->get('/my/duties')->assertSeeInOrder(['aria-label="Tabs"', 'Duty', 'Enquiry', 'Expenses', 'Me'], false)->assertDontSee('>More<', false);
         $this->get('/my/expenses')->assertOk()->assertSee('Walayar toll')->assertDontSee('Someone else')
-            ->assertSee('from the duty itself');  // nothing running, so no Add button
+            ->assertSee('Add a bill (diesel, toll, wash, repair…)')->assertDontSee('to today\'s duty');  // nothing running: only the bill outside a trip
 
         $this->post("/my/duties/{$this->duty->id}/accept");
         $this->post("/my/duties/{$this->duty->id}/start", $this->startForm())->assertSessionHasNoErrors();

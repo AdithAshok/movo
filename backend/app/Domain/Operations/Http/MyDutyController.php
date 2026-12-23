@@ -4,6 +4,7 @@ namespace App\Domain\Operations\Http;
 
 use App\Domain\Expenses\Expenses;
 use App\Domain\Expenses\Models\Expense;
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Ledger\DriverAccounts;
 use App\Domain\Ledger\Ledger;
 use App\Domain\Ledger\Models\JournalLine;
@@ -64,7 +65,25 @@ class MyDutyController
             'running' => Duty::where('driver_id', $driver->id)->where('status', DutyStatus::InProgress)->first(),
             'recent' => Duty::with('booking.stops')->where('driver_id', $driver->id)->where('status', DutyStatus::Completed)
                 ->where('actual_end_at', '>', now()->subDays(self::LATE_BILL_DAYS))->latest('actual_end_at')->get(),
+            'vehicles' => Vehicle::whereNull('archived_at')->orderBy('registration_no')->get(),
+            'vehicleId' => Duty::where('driver_id', $driver->id)->latest('planned_start_at')->value('vehicle_id'),   // the one they drive most recently
         ]);
+    }
+
+    /** A bill that is not for a trip (diesel between trips, a wash, a puncture): waits for the office like any other. */
+    public function looseExpense(Request $request): RedirectResponse
+    {
+        $driver = $this->driver($request);
+        $today = app(CurrentOrganization::class)->today();
+        $data = $request->validate([...Expenses::rules(),
+            'spent_on' => ['required', 'date', 'after_or_equal:'.$today->copy()->subDays(self::LATE_BILL_DAYS)->toDateString(), 'before_or_equal:'.$today->toDateString()],
+            'vehicle_id' => ['nullable', Rule::exists('vehicles', 'id')->where('organization_id', app(CurrentOrganization::class)->require())->whereNull('archived_at')],
+        ], Expenses::messages() + ['spent_on.required' => 'Which day was it paid?', 'spent_on.before_or_equal' => 'The day cannot be in the future.',
+            'spent_on.after_or_equal' => 'Bills older than '.self::LATE_BILL_DAYS.' days go through the office.']);
+
+        Expenses::record([...$data, 'duty_id' => null, 'driver_id' => $driver->id], $request->file('receipt'), $request->user());
+
+        return to_route('my.expenses')->with('status', 'Bill sent to the office for approval.');
     }
 
     public function show(Request $request, Duty $duty): View

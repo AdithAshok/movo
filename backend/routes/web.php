@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('my/duties', [MyDutyController::class, 'index'])->name('my.duties');
     Route::get('my/duties/{duty}', [MyDutyController::class, 'show'])->name('my.duties.show');
     Route::get('my/expenses', [MyDutyController::class, 'expenses'])->name('my.expenses');
+    Route::post('my/expenses', [MyDutyController::class, 'looseExpense'])->name('my.expenses.store');
     Route::post('my/duties/{duty}/accept', [MyDutyController::class, 'accept'])->name('my.duties.accept');
     Route::post('my/duties/{duty}/start', [MyDutyController::class, 'start'])->name('my.duties.start');
     Route::post('my/duties/{duty}/end', [MyDutyController::class, 'end'])->name('my.duties.end');
@@ -342,6 +343,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // Hotels and restaurants we have contacts or tie-ups with.
         Route::get('partners', [PartnerController::class, 'index'])->name('partners.index');
         Route::middleware('can:parties.manage')->group(function () {
+            Route::get('partners/categories', [PartnerController::class, 'categories'])->name('partners.categories');
+            Route::post('partners/categories', [PartnerController::class, 'storeCategory'])->name('partners.categories.store');
+            Route::put('partners/categories/{category}', [PartnerController::class, 'updateCategory'])->name('partners.categories.update');
             Route::get('partners/create', [PartnerController::class, 'create'])->name('partners.create');
             Route::post('partners', [PartnerController::class, 'store'])->name('partners.store');
             Route::get('partners/{partner}/edit', [PartnerController::class, 'edit'])->name('partners.edit');

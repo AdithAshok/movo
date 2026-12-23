@@ -95,10 +95,10 @@
                                 @if ($s['kind'] === 'halt')
                                     <x-status tone="warning" icon="moon">Night halt</x-status> after {{ Track::duration($s['drive']) }} of driving ({{ config('gps.plan.halt_hours') }} h rest)
                                     @php
-                                        $halt = $s['point'] ? $partners->where('type', 'hotel')->whereNotNull('latitude')
+                                        $halt = $s['point'] ? $partners->filter(fn ($p) => $p->group() === 'stay')->whereNotNull('latitude')
                                             ->filter(fn ($p) => \App\Domain\Telemetry\Places::metres($p->latitude, $p->longitude, $s['point']['lat'], $s['point']['lng']) < 25000) : collect();
                                     @endphp
-                                    @if ($halt->isNotEmpty())<div class="small">Our hotels near the halt: {{ $halt->pluck('name')->implode(', ') }}</div>@endif
+                                    @if ($halt->isNotEmpty())<div class="small">Our stays near the halt: {{ $halt->pluck('name')->implode(', ') }}</div>@endif
                                 @else
                                     {{ \App\Domain\Telemetry\Analytics::BREAK_MINUTES }}-minute break after {{ Track::duration($s['drive']) }} of driving
                                 @endif

@@ -78,6 +78,6 @@ final class Partners
     /** @return Collection<int, Partner> tie-ups first */
     private static function active(): Collection
     {
-        return Partner::whereNull('archived_at')->orderByDesc('has_tie_up')->orderBy('name')->get();
+        return Partner::with('category')->whereNull('archived_at')->orderByDesc('has_tie_up')->orderBy('name')->get();
     }
 }

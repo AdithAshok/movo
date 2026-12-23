@@ -29,6 +29,7 @@ use App\Domain\Operations\Models\Duty;
 use App\Domain\Operations\Models\DutyInspection;
 use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\Parties\Models\Partner;
+use App\Domain\Parties\Models\PartnerCategory;
 use App\Domain\Parties\Models\Party;
 use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\Models\Branch;
@@ -110,6 +111,7 @@ class AppServiceProvider extends ServiceProvider
             'service_schedule' => ServiceSchedule::class,
             'maintenance_job' => MaintenanceJob::class,
             'partner' => Partner::class,
+            'partner_category' => PartnerCategory::class,
         ]);
 
         Paginator::useBootstrapFive();

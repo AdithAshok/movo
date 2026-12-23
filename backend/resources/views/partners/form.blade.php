@@ -1,21 +1,20 @@
 @php $new = ! $partner->exists; $val = fn (string $f) => old($f, $partner->{$f}); @endphp
-<x-layouts::app :title="$new ? 'Add hotel or restaurant' : $partner->name">
-    <x-page-header :title="$new ? 'Add hotel or restaurant' : 'Edit '.$partner->name" />
+<x-layouts::app :title="$new ? 'Add a place' : $partner->name">
+    <x-page-header :title="$new ? 'Add a place' : 'Edit '.$partner->name" />
     <x-error-summary class="mb-4" />
 
     <form method="POST" action="{{ $new ? route('partners.store') : route('partners.update', $partner) }}" novalidate class="col-lg-8">
         @csrf
         @unless ($new) @method('PUT') @endunless
         <x-card class="mb-4">
-            <fieldset class="mb-3">
-                <legend class="form-label fs-6">This is a</legend>
-                @foreach (\App\Domain\Parties\Models\Partner::TYPES as $value => $label)
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" name="type" id="type-{{ $value }}" value="{{ $value }}" @checked($val('type') === $value)>
-                        <label class="form-check-label" for="type-{{ $value }}">{{ $label }}</label>
-                    </div>
+            <x-input name="type" label="What kind of place?" type="select" required>
+                @foreach ($categories->filter(fn ($c) => ! $c->archived_at || $c->key === $partner->type)->groupBy('group') as $group => $list)
+                    <optgroup label="{{ \App\Domain\Parties\Models\PartnerCategory::GROUPS[$group] ?? $group }}">
+                        @foreach ($list as $category)<option value="{{ $category->key }}" @selected($val('type') === $category->key)>{{ $category->name }}</option>@endforeach
+                    </optgroup>
                 @endforeach
-            </fieldset>
+            </x-input>
+            @can('parties.manage')<p class="small text-body-secondary mt-n2">Not in the list? <a href="{{ route('partners.categories') }}">Add a category</a>.</p>@endcan
             <x-input name="name" label="Name" required :value="$val('name')" />
             <x-input name="place" label="Town or area" required :value="$val('place')" help="As it appears in trip places, e.g. Munnar, Thekkady, Kochi." />
             <x-input name="address" label="Address" type="textarea" :value="$val('address')" help="MOVO finds it on Google Maps, so trip plans show it when the road passes nearby." />

@@ -4,33 +4,41 @@ namespace App\Domain\Parties\Http;
 
 use App\Domain\Identity\Phone;
 use App\Domain\Parties\Models\Partner;
+use App\Domain\Parties\Models\PartnerCategory;
 use App\Domain\Telemetry\Maps;
+use App\Domain\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** Hotels and restaurants we know: contacts, tie-up terms, and where they are (for trip plans). */
+/** Places we know (stays, food, things to do, help for the vehicle): contacts, tie-up terms, and where they are (for trip plans). */
 class PartnerController
 {
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q'));
-        $type = $request->query('type');
-        $partners = Partner::query()
+        $categories = PartnerCategory::listed();
+        $type = $categories->firstWhere('key', $request->query('type'));
+        $group = isset(PartnerCategory::GROUPS[$request->query('group')]) ? $request->query('group') : $type?->group;
+        $partners = Partner::query()->with('category')
             ->when(! $request->boolean('archived'), fn (Builder $b) => $b->whereNull('archived_at'))
-            ->when(isset(Partner::TYPES[$type]), fn (Builder $b) => $b->where('type', $type))
+            ->when($type, fn (Builder $b) => $b->where('type', $type->key), fn (Builder $b) => $b->when($group,
+                fn (Builder $g) => $g->whereIn('type', $categories->where('group', $group)->pluck('key'))))
             ->when($q !== '', fn (Builder $b) => $b->where(fn (Builder $w) => $w->where('name', 'like', "%{$q}%")
                 ->orWhere('place', 'like', "%{$q}%")->orWhere('address', 'like', "%{$q}%")))
             ->orderBy('place')->orderByDesc('has_tie_up')->orderBy('name')->paginate(30)->withQueryString();
 
-        return view('partners.index', ['partners' => $partners, 'q' => $q, 'type' => $type]);
+        return view('partners.index', ['partners' => $partners, 'q' => $q, 'type' => $type, 'group' => $group]);
     }
 
     public function create(Request $request): View
     {
-        return view('partners.form', ['partner' => new Partner(['type' => $request->query('type') === 'restaurant' ? 'restaurant' : 'hotel', 'place' => $request->query('place')])]);
+        $type = PartnerCategory::listed()->whereNull('archived_at')->firstWhere('key', $request->query('type'))->key ?? 'hotel';
+
+        return view('partners.form', ['partner' => new Partner(['type' => $type, 'place' => $request->query('place')]), 'categories' => PartnerCategory::listed()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -42,7 +50,7 @@ class PartnerController
 
     public function edit(Partner $partner): View
     {
-        return view('partners.form', ['partner' => $partner]);
+        return view('partners.form', ['partner' => $partner, 'categories' => PartnerCategory::listed()]);
     }
 
     public function update(Request $request, Partner $partner): RedirectResponse
@@ -59,6 +67,44 @@ class PartnerController
         return to_route('partners.index')->with('status', $partner->archived_at ? "{$partner->name} archived." : "{$partner->name} restored.");
     }
 
+    /** The kinds of place: the pre-filled list plus the business's own. */
+    public function categories(): View
+    {
+        return view('partners.categories', ['categories' => PartnerCategory::listed(),
+            'counts' => Partner::whereNull('archived_at')->toBase()->selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type')]);
+    }
+
+    public function storeCategory(Request $request): RedirectResponse
+    {
+        $data = $this->category($request);
+        $key = Str::slug($data['name']) ?: 'category';
+        $taken = PartnerCategory::listed()->pluck('key');
+        for ($n = 2; $taken->contains($key); $n++) {
+            $key = Str::slug($data['name']).'-'.$n;
+        }
+        PartnerCategory::create(['key' => $key, ...$data]);
+
+        return to_route('partners.categories')->with('status', "{$data['name']} added.");
+    }
+
+    public function updateCategory(Request $request, PartnerCategory $category): RedirectResponse
+    {
+        $category->fill($this->category($request, $category));
+        $category->archived_at = $request->boolean('archived') ? ($category->archived_at ?? now()) : null;   // hidden from new partners, kept on old ones
+        $category->save();
+
+        return to_route('partners.categories')->with('status', "{$category->name} saved.");
+    }
+
+    /** @return array{name: string, group: string} */
+    private function category(Request $request, ?PartnerCategory $category = null): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:100', Rule::unique('partner_categories')->where('organization_id', $category->organization_id ?? app(CurrentOrganization::class)->require())->ignore($category)],
+            'group' => ['required', Rule::in(array_keys(PartnerCategory::GROUPS))],
+        ], ['name.unique' => 'There is already a category with this name.']);
+    }
+
     private function located(Partner $partner): string
     {
         return $partner->latitude === null && Maps::enabled() ? ' Google could not find the address, so it shows on bookings by its town only.' : '';
@@ -68,7 +114,8 @@ class PartnerController
     private function validated(Request $request, ?Partner $partner = null): array
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in(array_keys(Partner::TYPES))],
+            // An archived category is still fine for a partner that already has it.
+            'type' => ['required', Rule::in(PartnerCategory::listed()->filter(fn ($c) => ! $c->archived_at || $c->key === $partner?->type)->pluck('key'))],
             'name' => ['required', 'string', 'max:255'],
             'place' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:1000'],
@@ -76,7 +123,7 @@ class PartnerController
             'phone' => ['nullable', 'string', 'max:20'],
             'tie_up' => ['nullable', 'string', 'max:2000'],
             'has_tie_up' => ['boolean'],
-        ], ['place.required' => 'Enter the town or area, e.g. Munnar. Bookings through it then show this '.($request->input('type') === 'restaurant' ? 'restaurant.' : 'hotel.')]);
+        ], ['place.required' => 'Enter the town or area, e.g. Munnar. Bookings through it then show this place.', 'type.*' => 'Choose what kind of place this is.']);
 
         if (filled($data['phone'] ?? null)) {
             $data['phone'] = Phone::normalize($data['phone']) ?? $data['phone'];   // landlines stay as typed
