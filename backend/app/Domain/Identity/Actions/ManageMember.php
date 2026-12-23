@@ -6,6 +6,7 @@ use App\Domain\Audit\Audit;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Roles;
+use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\CurrentOrganization;
 use App\Domain\Tenancy\Models\Branch;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,9 @@ class ManageMember
         DB::transaction(function () use ($member, $role, $branchId, $before, $branchName) {
             $member->syncRoles([$role]);
             $this->current->get()->users()->updateExistingPivot($member->id, ['branch_id' => $branchId]);
+            if ($role->name === 'Driver') {
+                Driver::forMember($member, $branchId);
+            }
 
             $changes = Audit::diff($before, ['role' => $role->name, 'branch' => $branchName($branchId)]);
             if ($changes) {

@@ -47,6 +47,8 @@ class AcceptInvitation
                 // Invited from a driver record: that record now belongs to this login.
                 if ($invitation->driver_id) {
                     Driver::findOrFail($invitation->driver_id)->forceFill(['user_id' => $user->id])->save();
+                } elseif ($invitation->role->name === 'Driver') {
+                    Driver::forMember($user, $invitation->branch_id);
                 }
             });
 

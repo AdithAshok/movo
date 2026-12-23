@@ -7,6 +7,7 @@ use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Notifications\InvitationNotification;
 use App\Domain\Identity\Roles;
+use App\Domain\People\Models\Driver;
 use App\Domain\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -98,8 +99,35 @@ class TeamAndRolesTest extends TestCase
         $this->post('/logout');
 
         $this->post('/login', ['login' => '9847055555', 'password' => 'suresh-pass-1'])->assertRedirect('/');
-        $this->get('/')->assertOk()->assertSee('Nothing assigned yet');
+        $this->get('/')->assertRedirect(route('my.duties'));
         $this->get('/settings/team')->assertForbidden();
+
+        $driver = app(CurrentOrganization::class)->runAs($owner->organizations()->first(), fn () => Driver::sole());
+        $this->assertSame(['Suresh', '+919847055555', User::where('phone', '+919847055555')->value('id')], [$driver->name, $driver->phone, $driver->user_id]);
+    }
+
+    public function test_making_a_member_a_driver_lists_them_as_a_driver(): void
+    {
+        $owner = $this->signInWithOrganization();
+        $organization = $owner->organizations()->first();
+        $member = $this->addMember($organization, User::factory()->create(['name' => 'Dijil', 'phone' => '+919847011111']), 'Office Staff');
+        $driverRole = app(CurrentOrganization::class)->runAs($organization, fn () => Role::findByName('Driver'));
+
+        $this->put("/settings/team/{$member->id}", ['role_id' => $driverRole->id])->assertRedirect('/settings/team');
+        $this->put("/settings/team/{$member->id}", ['role_id' => $driverRole->id]);
+
+        $this->assertSame([$member->id], app(CurrentOrganization::class)->runAs($organization, fn () => Driver::pluck('user_id')->all()));
+        $this->get('/drivers')->assertSee('Dijil');
+    }
+
+    public function test_the_backfill_gives_existing_driver_members_a_driver_record(): void
+    {
+        $organization = $this->createOrganization();
+        $member = $this->addMember($organization, User::factory()->create(['phone' => '+919847022222']), 'Driver');
+
+        (require database_path('migrations/2026_12_24_000001_link_driver_members.php'))->up();
+
+        $this->assertSame([$member->id], app(CurrentOrganization::class)->runAs($organization, fn () => Driver::pluck('user_id')->all()));
     }
 
     public function test_existing_user_signs_in_and_joins_a_second_organisation(): void

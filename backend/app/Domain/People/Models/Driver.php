@@ -71,6 +71,26 @@ class Driver extends Model
         $query->whereNull('operator_name');
     }
 
+    /**
+     * A member given the Driver role needs a driver record to appear in driver lists and get duties:
+     * link the record with their mobile number, or create one. Runs inside the organisation's context.
+     */
+    public static function forMember(User $user, ?int $branchId = null): ?self
+    {
+        if ($found = self::where('user_id', $user->id)->first()) {
+            return $found;
+        }
+        if (! $user->phone) {
+            return null; // shortcut: no mobile number, no record; the office adds the driver by hand
+        }
+
+        $driver = self::where('phone', $user->phone)->whereNull('user_id')->first()
+            ?? new self(['name' => $user->name, 'phone' => $user->phone, 'branch_id' => $branchId, 'status' => DriverStatus::Active]);
+        $driver->forceFill(['user_id' => $user->id])->save();
+
+        return $driver;
+    }
+
     public function isOutside(): bool
     {
         return $this->operator_name !== null;
