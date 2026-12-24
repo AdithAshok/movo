@@ -28,7 +28,7 @@
             <x-button variant="secondary" icon="route" :href="route('plan', ['from' => $booking->pickup_location, 'to' => $booking->drop_location ?? $booking->pickup_location,
                 'stops' => $booking->stops->pluck('place')->implode(PHP_EOL), 'depart' => $booking->pickup_at->copy()->timezone($timezone)->format('Y-m-d\TH:i')])">Plan route</x-button>
         @can('bookings.manage')
-                @if ($status->isOpen())
+                @if ($status->isOpen() || $status->value === 'confirmed')
                     <x-button variant="secondary" icon="pencil" :href="route('bookings.edit', $booking)">Edit</x-button>
                 @endif
                 @if ($canReschedule)

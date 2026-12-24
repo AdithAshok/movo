@@ -22,6 +22,7 @@ use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -195,7 +196,7 @@ class BookingController
 
     public function edit(Booking $booking): View
     {
-        $this->ensureOpen($booking);
+        $this->ensureEditable($booking);
 
         return view('bookings.edit', [
             'booking' => $booking->load('stops'),
@@ -206,7 +207,13 @@ class BookingController
 
     public function update(Request $request, Booking $booking): RedirectResponse
     {
-        $this->ensureOpen($booking);
+        $this->ensureEditable($booking);
+        if ($booking->status === BookingStatus::Confirmed) {
+            // A confirmed trip's dates change through reschedule, which moves its duties too.
+            $timezone = $this->current->get()->timezone;
+            $request->merge(['pickup_at' => $booking->pickup_at->copy()->timezone($timezone)->format('Y-m-d H:i'),
+                'return_at' => $booking->return_at->copy()->timezone($timezone)->format('Y-m-d H:i')]);
+        }
         $data = $this->validated($request, existingOnly: true);
 
         DB::transaction(function () use ($booking, $data) {
@@ -215,7 +222,10 @@ class BookingController
             $this->saveStops($booking, $data['itinerary'] ?? '');
         });
 
-        return to_route('bookings.show', $booking)->with('status', 'Booking updated. Make a new quote if the trip changed.');
+        // A running trip's km to go follows the new route now, not in 5 minutes.
+        $booking->duties()->pluck('id')->each(fn (int $id) => Cache::forget("maps:eta:v2:{$booking->organization_id}:{$id}"));
+
+        return to_route('bookings.show', $booking)->with('status', 'Booking updated.'.($booking->status->isOpen() ? ' Make a new quote if the trip changed.' : ''));
     }
 
     /** The customer accepted a quote: it becomes the agreed price. */
@@ -247,6 +257,14 @@ class BookingController
         $booking->forceFill(['status' => BookingStatus::Completed])->save();
 
         return to_route('bookings.show', $booking)->with('status', 'Booking marked as completed.');
+    }
+
+    /** Open bookings, and confirmed trips (also on the way): the plan often changes after confirming. */
+    private function ensureEditable(Booking $booking): void
+    {
+        if ($booking->status !== BookingStatus::Confirmed) {
+            $this->ensureOpen($booking);
+        }
     }
 
     private function ensureOpen(Booking $booking): void

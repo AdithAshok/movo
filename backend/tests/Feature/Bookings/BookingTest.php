@@ -138,11 +138,12 @@ class BookingTest extends TestCase
         $this->post("/bookings/{$booking->id}/quotations/{$quote->id}/confirm")->assertRedirect();
         $booking = $this->inOrganization(fn () => $booking->fresh());
         $this->assertSame(['confirmed', $quote->id], [$booking->status->value, $booking->accepted_quotation_id]);
-        $this->get("/bookings/{$booking->id}/edit")->assertSessionHasErrors('booking');
+        $this->get("/bookings/{$booking->id}/edit")->assertOk();
 
         $this->post("/bookings/{$booking->id}/cancel", ['cancel_reason' => ''])->assertSessionHasErrors('cancel_reason');
         $this->post("/bookings/{$booking->id}/cancel", ['cancel_reason' => 'Flight cancelled'])->assertRedirect();
         $this->get("/bookings/{$booking->id}")->assertSee('Cancelled: Flight cancelled');
+        $this->get("/bookings/{$booking->id}/edit")->assertSessionHasErrors('booking');
     }
 
     public function test_rate_cards_and_business_profile_need_settings_permission(): void
@@ -175,5 +176,18 @@ class BookingTest extends TestCase
 
         $this->actingAs($this->addMember($this->organization, User::factory()->create(), 'Driver'));
         $this->get('/bookings')->assertForbidden();
+    }
+
+    public function test_a_confirmed_trip_is_edited_but_its_dates_stay_for_change_dates(): void
+    {
+        $booking = $this->inOrganization(fn () => Booking::factory()->create(['status' => 'confirmed', 'pickup_location' => 'Vattoli', 'drop_location' => null]));
+        $pickup = $booking->pickup_at->toIso8601String();
+
+        $this->get("/bookings/{$booking->id}/edit")->assertOk()->assertSee('Change dates')->assertDontSee('name="pickup_at"', false);
+        $this->put("/bookings/{$booking->id}", ['party_id' => $booking->party_id, 'pickup_location' => 'Vattoli', 'itinerary' => "Ooty\nCoonoor",
+            'pickup_at' => '2030-01-01T10:00', 'passengers' => 6])->assertRedirect("/bookings/{$booking->id}")->assertSessionHas('status', 'Booking updated.');
+
+        $booking = $this->inOrganization(fn () => $booking->fresh()->load('stops'));
+        $this->assertSame(['Vattoli → Ooty → Coonoor', 6, $pickup], [$booking->route(), $booking->passengers, $booking->pickup_at->toIso8601String()]);
     }
 }

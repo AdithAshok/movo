@@ -29,8 +29,12 @@
 
 <x-card title="Trip" class="mb-4">
     <div class="row">
-        <div class="col-md-6"><x-input name="pickup_at" label="Pickup" type="datetime-local" required :value="old('pickup_at', $local($booking->pickup_at))" /></div>
-        <div class="col-md-6"><x-input name="return_at" label="Return" type="datetime-local" required :value="old('return_at', $local($booking->return_at))" /></div>
+        @if ($booking->status?->value === 'confirmed')
+            <p class="col-12 text-body-secondary">{{ $booking->pickup_at->copy()->timezone($timezone)->format('D j M, g:i a') }} to {{ $booking->return_at->copy()->timezone($timezone)->format('D j M, g:i a') }}. Dates change with <a href="{{ route('bookings.show', $booking) }}">Change dates</a> on the booking, so the vehicle and driver move too.</p>
+        @else
+            <div class="col-md-6"><x-input name="pickup_at" label="Pickup" type="datetime-local" required :value="old('pickup_at', $local($booking->pickup_at))" /></div>
+            <div class="col-md-6"><x-input name="return_at" label="Return" type="datetime-local" required :value="old('return_at', $local($booking->return_at))" /></div>
+        @endif
         <div class="col-md-6"><x-input name="pickup_location" label="Pickup from" required :value="old('pickup_location', $booking->pickup_location)" help="e.g. Kochi Airport, Terminal 3" /></div>
         <div class="col-md-6"><x-input name="drop_location" label="Drop at" :value="old('drop_location', $booking->drop_location)" help="Leave empty if the same as pickup." /></div>
         <div class="col-12"><x-input name="itinerary" label="Places on the way" type="textarea" :value="old('itinerary', $itinerary)" help="One place per line, in order. e.g. Munnar, Thekkady, Alleppey." /></div>
