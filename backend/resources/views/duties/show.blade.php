@@ -68,8 +68,8 @@
                             <div><dt>{{ $ended ? 'GPS distance' : 'Ran so far (GPS)' }}</dt><dd><span class="num">{{ \Illuminate\Support\Number::format($gpsKm, locale: 'en_IN') }} km</span></dd></div>
                         @endif
                         @if ($eta = \App\Domain\Telemetry\Maps::eta($duty))
-                            <div><dt>Still to go</dt><dd><span class="num">{{ \Illuminate\Support\Number::format($eta['km'], 0, locale: 'en_IN') }} km</span>
-                                <span class="d-block small text-body-secondary">{{ implode(' → ', ['Now', ...$eta['via'], $booking->drop_location ?? $booking->pickup_location]) }} · arriving about {{ $eta['at']->timezone($timezone)->format('D j M, g:i a') }}</span></dd></div>
+                            <div class="flex-wrap row-gap-0"><dt>Still to go</dt><dd><span class="num">{{ \Illuminate\Support\Number::format($eta['km'], 0, locale: 'en_IN') }} km</span></dd>
+                                <span class="w-100 small text-body-secondary text-end">{{ implode(' → ', ['Now', ...$eta['via'], $booking->drop_location ?? $booking->pickup_location]) }} · arriving about {{ $eta['at']->timezone($timezone)->format('D j M, g:i a') }}</span></div>
                             <div class="is-total"><dt>Expected total</dt><dd><span class="num">{{ \Illuminate\Support\Number::format(($gpsKm ?? 0) + $eta['km'], 0, locale: 'en_IN') }} km</span></dd></div>
                         @endif
                         @if ($duty->customer_ack_name)<div><dt>Signed by</dt><dd>{{ $duty->customer_ack_name }}</dd></div>@endif
