@@ -7,6 +7,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
 use App\Domain\Telemetry\Models\Place;
+use App\Domain\Telemetry\Models\VehiclePosition;
 use App\Domain\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -207,9 +208,10 @@ final class Maps
     }
 
     /**
-     * Km left and arrival for a duty in progress, from the vehicle's latest position to the drop. At most every 5 minutes.
+     * Km left and arrival for a duty in progress, from the vehicle's latest position through the booking's stops
+     * it has not reached yet to the drop. At most every 5 minutes.
      *
-     * @return array{km: float, minutes: int, at: CarbonImmutable}|null
+     * @return array{km: float, minutes: int, at: CarbonImmutable, via: list<string>}|null
      */
     public static function eta(Duty $duty): ?array
     {
@@ -220,18 +222,44 @@ final class Maps
 
         // false, not null, when there is no answer: Cache::remember does not keep null, and every page refresh would call Google again.
         // Plain values only: the shared cache does not unserialize objects (cache.serializable_classes = false).
-        $eta = Cache::remember("maps:eta:{$duty->organization_id}:{$duty->id}", now()->addMinutes(5), function () use ($duty, $to) {
+        $eta = Cache::remember("maps:eta:v2:{$duty->organization_id}:{$duty->id}", now()->addMinutes(5), function () use ($duty, $to) {
             $position = Gps::latest([$duty->vehicle_id])->first();
+            if (! $position) {
+                return false;
+            }
+            $via = self::stopsLeft($duty);
             try {
-                $route = $position ? (self::routes([$position->latitude, $position->longitude], (string) $to, [], CarbonImmutable::now())[0] ?? null) : null;
+                $route = self::routes([$position->latitude, $position->longitude], (string) $to, $via, CarbonImmutable::now())[0] ?? null;
             } catch (RuntimeException) {
                 return false;
             }
 
-            return $route ? ['km' => $route['km'], 'minutes' => $route['minutes'], 'at' => CarbonImmutable::now()->addMinutes($route['minutes'])->getTimestamp()] : false;
+            return $route ? ['km' => $route['km'], 'minutes' => $route['minutes'], 'at' => CarbonImmutable::now()->addMinutes($route['minutes'])->getTimestamp(), 'via' => $via] : false;
         });
 
         return $eta ? [...$eta, 'at' => CarbonImmutable::createFromTimestamp($eta['at'], 'UTC')] : null;
+    }
+
+    /**
+     * The booking's stops after the last one the vehicle has been within about 3 km of since the duty started.
+     * A stop Google cannot place counts as not reached.
+     *
+     * @return list<string>
+     */
+    private static function stopsLeft(Duty $duty): array
+    {
+        $stops = $duty->booking?->stops()->pluck('place')->all() ?? [];
+        $reached = -1;
+        foreach ($stops as $i => $place) {
+            $at = self::geocode($place);
+            if ($at && VehiclePosition::where('vehicle_id', $duty->vehicle_id)->where('fixed_at', '>=', $duty->actual_start_at)
+                ->whereBetween('latitude', [$at['lat'] - 0.03, $at['lat'] + 0.03])
+                ->whereBetween('longitude', [$at['lng'] - 0.03, $at['lng'] + 0.03])->exists()) {
+                $reached = $i;
+            }
+        }
+
+        return array_values(array_slice($stops, $reached + 1));
     }
 
     /**

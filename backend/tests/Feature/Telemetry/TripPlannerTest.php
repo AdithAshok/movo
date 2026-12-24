@@ -3,10 +3,13 @@
 namespace Tests\Feature\Telemetry;
 
 use App\Domain\Bookings\Models\Booking;
+use App\Domain\Bookings\Models\BookingStop;
+use App\Domain\Bookings\Models\Quotation;
 use App\Domain\Expenses\Models\Expense;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Operations\Enums\DutyStatus;
 use App\Domain\Operations\Models\Duty;
+use App\Domain\Operations\Models\OdometerReading;
 use App\Domain\Telemetry\Insights;
 use App\Domain\Telemetry\Maps;
 use App\Domain\Telemetry\Models\VehiclePosition;
@@ -141,6 +144,34 @@ class TripPlannerTest extends TestCase
         $url = $this->inOrganization(fn () => TripShares::create($duty, false, auth()->user()));
         $this->get($url)->assertSee('About 900 km to go · arriving about 1:00 pm');
         Http::assertSentCount(1);   // the ETA is cached for 5 minutes
+    }
+
+    public function test_a_running_duty_shows_km_done_to_go_through_the_stops_left_and_the_expected_total(): void
+    {
+        config(['services.google_maps.key' => 'test-key']);
+        Http::fake([
+            'maps.googleapis.com/maps/api/geocode/*' => fn (Request $r) => Http::response(['results' => [['geometry' => ['location' => $r['address'] === 'Munnar' ? ['lat' => 10.09, 'lng' => 77.06] : ['lat' => 9.6, 'lng' => 77.16]]]]]),
+            'routes.googleapis.com/*' => Http::response(['routes' => [['distanceMeters' => 110000, 'duration' => '10800s', 'polyline' => ['encodedPolyline' => self::POLYLINE]]]]),
+        ]);
+        $duty = $this->inOrganization(function () {
+            $booking = Booking::factory()->create(['pickup_location' => 'Kochi', 'drop_location' => 'Kochi']);
+            BookingStop::create(['booking_id' => $booking->id, 'position' => 1, 'place' => 'Munnar']);
+            BookingStop::create(['booking_id' => $booking->id, 'position' => 2, 'place' => 'Thekkady']);
+            foreach ([[now()->subHours(3), 9.98, 76.28, 1000], [now()->subHour(), 10.1, 77.05, 1130], [now()->subMinute(), 10.0, 77.0, 1150]] as [$at, $lat, $lng, $km]) {
+                VehiclePosition::factory()->create(['vehicle_id' => $this->winger->id, 'fixed_at' => $at, 'latitude' => $lat, 'longitude' => $lng, 'device_km' => $km]);
+            }
+
+            Quotation::factory()->create(['booking_id' => $booking->id, 'estimated_km' => 240]);
+            $duty = Duty::factory()->create(['vehicle_id' => $this->winger->id, 'booking_id' => $booking->id, 'status' => DutyStatus::InProgress,
+                'actual_start_at' => now()->subHours(3)->subMinute()]);
+            $duty->forceFill(['start_reading_id' => OdometerReading::factory()->create(['vehicle_id' => $this->winger->id, 'duty_id' => $duty->id])->id])->save();
+
+            return $duty;
+        });
+
+        $this->get("/duties/{$duty->id}")->assertOk()
+            ->assertSeeInOrder(['Planned km', '240 km', 'Ran so far (GPS)', '150 km', 'Still to go', '110 km', 'Now → Thekkady → Kochi', 'Expected total', '260 km']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'routes') && $r['intermediates'] === [['address' => 'Thekkady']]);
     }
 
     public function test_a_failed_eta_is_not_asked_again_on_every_refresh(): void
